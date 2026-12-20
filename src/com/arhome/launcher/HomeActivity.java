@@ -214,7 +214,7 @@ public class HomeActivity extends Activity {
         scrim.setVisibility(View.GONE);
         root.addView(scrim, new FrameLayout.LayoutParams(-1, -1));
         panel = new QuickPanel(this);
-        FrameLayout.LayoutParams pl = new FrameLayout.LayoutParams(panel.panelWidth(), -2, Gravity.END | Gravity.CENTER_VERTICAL);
+        FrameLayout.LayoutParams pl = new FrameLayout.LayoutParams(panel.panelWidth(), -2, Gravity.END | Gravity.TOP);
         int pm = QuickPanel.margin(this);   // floating, away from the soft edges of the glasses' image
         pl.setMargins(0, pm, pm + Ui.dp(this, 12), pm);
         root.addView(panel, pl);

@@ -95,7 +95,9 @@ public class QuickPanel extends FrameLayout {
         open = true;
         setVisibility(VISIBLE);
         animate().translationX(0).setDuration(220).setInterpolator(new DecelerateInterpolator()).withEndAction(null).start();
-        if (firstRow != null) firstRow.requestFocus();
+        if (firstRow != null && !firstRow.requestFocus()) {
+            post(new Runnable() { @Override public void run() { if (open && firstRow != null && list.findFocus() == null) firstRow.requestFocus(); } });
+        }
     }
 
     void close() {
@@ -122,6 +124,7 @@ public class QuickPanel extends FrameLayout {
         list.removeAllViews();
         firstRow = null;
         firstSlider = null;
+        firstTile = null;
         inPage = false;
         parent = null;
         sv.scrollTo(0, 0);
@@ -156,6 +159,7 @@ public class QuickPanel extends FrameLayout {
             if (t != null) tiles.add(t);
         }
         grid(tiles, 3);
+        firstTile = tiles.isEmpty() ? null : tiles.get(0);
         if (!tiles.isEmpty() && volumeSlider != null) {
             // D-pad down from the sliders goes to the first tile (top-left), not the nearest one
             View first = tiles.get(0);
@@ -179,10 +183,10 @@ public class QuickPanel extends FrameLayout {
             });
         }
         action(IconView.GEAR, c.getString(R.string.system_settings), null, settings(Settings.ACTION_SETTINGS));
-        firstRow = firstSlider;
+        firstRow = firstSlider != null ? firstSlider : firstTile;
     }
 
-    private View firstSlider;
+    private View firstSlider, firstTile;
 
     /** Back from a sub-page of the main page: rebuild it and focus the row we came from. */
     private Runnable toMain(final String title) {
@@ -226,6 +230,15 @@ public class QuickPanel extends FrameLayout {
     }
 
     // ---------- tiles ----------
+
+    /** Ui.ACCENT blended ~40% toward white: the focus ring of the tiles. */
+    private static int lightAccent() {
+        int a = Ui.ACCENT;
+        int r = (a >> 16 & 255) + (255 - (a >> 16 & 255)) * 40 / 100;
+        int g = (a >> 8 & 255) + (255 - (a >> 8 & 255)) * 40 / 100;
+        int b = (a & 255) + (255 - (a & 255)) * 40 / 100;
+        return 0xFF000000 | r << 16 | g << 8 | b;
+    }
 
     private String movingKey;
     private boolean swallowUp;
@@ -277,7 +290,7 @@ public class QuickPanel extends FrameLayout {
             @Override public void onFocusChange(View v, boolean f) {
                 if (moving) { iv.setColor(Ui.TEXT); return; }
                 GradientDrawable bg = Ui.round(f ? 0x33FFFFFF : idle, Ui.dp(c, 16));
-                if (f) bg.setStroke(Ui.dp(c, 2), Ui.TEXT);
+                if (f) bg.setStroke(Ui.dp(c, 3), lightAccent());
                 t.setBackground(bg);
                 iv.setColor(f ? Ui.TEXT : (active ? Ui.ACCENT : Ui.TEXT_DIM));
             }
