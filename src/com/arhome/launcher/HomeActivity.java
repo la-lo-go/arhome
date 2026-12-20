@@ -101,6 +101,7 @@ public class HomeActivity extends Activity {
         clock.setFontFeatureSettings("tnum");
         date = Ui.text(this, "", 15, Ui.TEXT_DIM, true);
         date.setPadding(Ui.dp(this, 2), Ui.dp(this, 4), 0, 0);
+        date.setVisibility(Prefs.showDate(this) ? View.VISIBLE : View.GONE);
         timeBox.addView(clock);
         timeBox.addView(date);
         top.addView(timeBox, new LinearLayout.LayoutParams(0, -2, 1));
@@ -238,7 +239,7 @@ public class HomeActivity extends Activity {
     void buildCards(boolean force) {
         List<String> pins = new ArrayList<>();
         for (String p : Prefs.pins(this)) if (Ui.usable(this, p)) pins.add(p);
-        String sig = TextUtils.join(",", pins) + "|" + Prefs.showLabels(this);
+        String sig = TextUtils.join(",", pins) + "|" + Prefs.showLabels(this) + "|" + Prefs.glow(this);
         if (!force && sig.equals(builtSignature)) return;
         builtSignature = sig;
 
@@ -323,14 +324,15 @@ public class HomeActivity extends Activity {
         // translationZ is kept only for z-order and the halo below is drawn evenly instead
         card.setOutlineSpotShadowColor(Color.TRANSPARENT);
         card.setOutlineAmbientShadowColor(Color.TRANSPARENT);
-        final CardGlow halo = new CardGlow(card, brand);
+        final boolean glowOn = Prefs.glow(this);
+        final CardGlow halo = new CardGlow(card, glowOn ? brand : 0);
         cell.setBackground(halo);
         final TextView label = Ui.text(this, name, 15, Ui.TEXT_DIM, true);
         label.setGravity(Gravity.CENTER);
         label.setSingleLine(true);
         label.setEllipsize(TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(w + Ui.dp(this, 20), -2);
-        ll.topMargin = Ui.dp(this, 22);
+        ll.topMargin = Ui.dp(this, 10);
         label.setVisibility(showLabel ? View.VISIBLE : View.GONE);
         cell.addView(label, ll);
         // fixed cell width (card + label overhang) so spacing is identical with or without names
@@ -350,10 +352,11 @@ public class HomeActivity extends Activity {
                 Ui.setFocusRing(HomeActivity.this, v, f || moving, brand == 0 ? Ui.TEXT : brand);
                 halo.animateTo(f || moving ? 1f : 0f);
                 label.setTextColor(f ? Ui.TEXT : Ui.TEXT_DIM);
-                label.animate().translationY(f ? Ui.dp(HomeActivity.this, 6) : 0).setDuration(170).start();
+                // keep the same small gap under the scaled-up card
+                label.animate().translationY(f ? hgt * (FOCUS_SCALE - 1f) / 2f : 0).setDuration(170).start();
                 if (f) {
                     lastFocusedPkg = pkg == null ? "+" : pkg;
-                    if (brand == 0) glow.fadeOut(); else placeGlow(v, brand);
+                    if (brand == 0 || !glowOn) glow.fadeOut(); else placeGlow(v, brand);
                 }
                 dimCells();
             }
@@ -486,7 +489,7 @@ public class HomeActivity extends Activity {
             pins.add((String) cells.get(i).getTag());
         }
         Prefs.setPins(this, pins);
-        builtSignature = TextUtils.join(",", pins) + "|" + Prefs.showLabels(this);
+        builtSignature = TextUtils.join(",", pins) + "|" + Prefs.showLabels(this) + "|" + Prefs.glow(this);
         final View card = ((ViewGroup) movingCell).getChildAt(0);
         card.requestFocus();
         card.post(new Runnable() {
@@ -670,6 +673,12 @@ public class HomeActivity extends Activity {
     void onLabelsChanged() { buildCards(true); }
 
     void onAccentChanged() { status.invalidate(); }
+
+    void onLookChanged() {
+        date.setVisibility(Prefs.showDate(this) ? View.VISIBLE : View.GONE);
+        if (!Prefs.glow(this)) glow.fadeOut();
+        buildCards(true);
+    }
 
     String wifiSummary() {
         if (lastEth) return getString(R.string.ethernet);

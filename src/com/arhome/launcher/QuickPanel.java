@@ -170,30 +170,9 @@ public class QuickPanel extends FrameLayout {
                 @Override public boolean flip(boolean v) { return Glasses.set(c, Glasses.QUIET, v ? 1 : 0); }
             });
         }
-        if (Glasses.battery(c.getContentResolver()) >= 0) {
-            toggle(IconView.BATTERY, c.getString(R.string.batt_warn), c.getString(R.string.batt_warn_sub), Prefs.lowBatteryOn(c), new Toggle() {
-                @Override public boolean flip(boolean v) { Prefs.setLowBatteryOn(c, v); return true; }
-            });
-        }
-        toggle(IconView.LABELS, c.getString(R.string.show_labels), null, Prefs.showLabels(c), new Toggle() {
-            @Override public boolean flip(boolean v) { Prefs.setShowLabels(c, v); host.onLabelsChanged(); return true; }
+        action(IconView.SLIDERS, c.getString(R.string.customize), null, new Runnable() {
+            @Override public void run() { customizePage(); }
         });
-        action(IconView.GRID, c.getString(R.string.edit_home), null, new Runnable() {
-            @Override public void run() { host.openPicker(); }
-        });
-        View ar = action(-1, c.getString(R.string.accent), accentName(c, Prefs.accent(c)), new Runnable() {
-            @Override public void run() { accentPage(); }
-        });
-        leadSwatch(ar, Ui.ACCENT);
-        if (!HomeButton.on(c)) {
-            action(IconView.HOME, c.getString(R.string.home_use), c.getString(R.string.home_use_sub), new Runnable() {
-                @Override public void run() { close(); HomeButton.enable(host); }
-            });
-        } else if (!Ui.stockHome(c).isEmpty() && Ui.usable(c, Ui.stockHome(c))) {
-            action(IconView.HOME, c.getString(R.string.use_stock), c.getString(R.string.use_stock_sub), new Runnable() {
-                @Override public void run() { close(); HomeKeyService.openStock(c); }
-            });
-        }
         if (SleepReceiver.available(c)) {
             action(IconView.POWER, c.getString(R.string.sleep_now), null, new Runnable() {
                 @Override public void run() { close(); SleepReceiver.sleepNow(c); }
@@ -612,10 +591,50 @@ public class QuickPanel extends FrameLayout {
         ((LinearLayout) row).addView(dot, 0, lp);
     }
 
+    /** Look and behaviour of AR Home itself. */
+    private void customizePage() {
+        final Context c = getContext();
+        openPage(c.getString(R.string.customize), toMain(c.getString(R.string.customize)));
+        final View first = toggle(IconView.LABELS, c.getString(R.string.show_labels), null, Prefs.showLabels(c), new Toggle() {
+            @Override public boolean flip(boolean v) { Prefs.setShowLabels(c, v); host.onLabelsChanged(); return true; }
+        });
+        if (first != null) first.requestFocus();
+        toggle(IconView.GLOW, c.getString(R.string.glow), c.getString(R.string.glow_sub), Prefs.glow(c), new Toggle() {
+            @Override public boolean flip(boolean v) { Prefs.setGlow(c, v); host.onLookChanged(); return true; }
+        });
+        toggle(IconView.CALENDAR, c.getString(R.string.show_date), null, Prefs.showDate(c), new Toggle() {
+            @Override public boolean flip(boolean v) { Prefs.setShowDate(c, v); host.onLookChanged(); return true; }
+        });
+        if (Glasses.battery(c.getContentResolver()) >= 0) {
+            toggle(IconView.BATTERY, c.getString(R.string.batt_warn), c.getString(R.string.batt_warn_sub), Prefs.lowBatteryOn(c), new Toggle() {
+                @Override public boolean flip(boolean v) { Prefs.setLowBatteryOn(c, v); return true; }
+            });
+        }
+        View ar = action(-1, c.getString(R.string.accent), accentName(c, Prefs.accent(c)), new Runnable() {
+            @Override public void run() { accentPage(); }
+        });
+        leadSwatch(ar, Ui.ACCENT);
+        action(IconView.GRID, c.getString(R.string.edit_home), null, new Runnable() {
+            @Override public void run() { host.openPicker(); }
+        });
+        if (!HomeButton.on(c)) {
+            action(IconView.HOME, c.getString(R.string.home_use), c.getString(R.string.home_use_sub), new Runnable() {
+                @Override public void run() { close(); HomeButton.enable(host); }
+            });
+        } else if (!Ui.stockHome(c).isEmpty() && Ui.usable(c, Ui.stockHome(c))) {
+            action(IconView.HOME, c.getString(R.string.use_stock), c.getString(R.string.use_stock_sub), new Runnable() {
+                @Override public void run() { close(); HomeKeyService.openStock(c); }
+            });
+        }
+        firstRow = null;
+    }
+
     /** Colour choice: one row of swatches; the focused one shows its name, the chosen one a check. */
     private void accentPage() {
         final Context c = getContext();
-        openPage(c.getString(R.string.accent), toMain(c.getString(R.string.accent)));
+        openPage(c.getString(R.string.accent), new Runnable() {
+            @Override public void run() { customizePage(); focusTitle(c.getString(R.string.accent)); }
+        });
         final int cur = Prefs.accent(c) <= 0 ? Ui.DEFAULT_ACCENT : Prefs.accent(c);
         final TextView name = Ui.text(c, accentName(c, cur), 15, Ui.TEXT, true);
         name.setGravity(Gravity.CENTER);
@@ -942,7 +961,7 @@ public class QuickPanel extends FrameLayout {
 
     interface Toggle { boolean flip(boolean newValue); }
 
-    private void toggle(int icon, String title, String sub, boolean value, final Toggle t) {
+    private View toggle(int icon, String title, String sub, boolean value, final Toggle t) {
         final SwitchView sw = new SwitchView(getContext(), value);
         LinearLayout row = row(icon, title, sub, sw);
         row.setOnClickListener(new OnClickListener() {
@@ -951,6 +970,7 @@ public class QuickPanel extends FrameLayout {
                 if (t.flip(nv)) sw.set(nv);
             }
         });
+        return row;
     }
 
     interface Level { int get(); boolean set(int v); }

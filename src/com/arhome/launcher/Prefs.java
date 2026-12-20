@@ -46,6 +46,10 @@ final class Prefs {
 
     static void setAccent(Context c, int i) { sp(c).edit().putInt("accent", i).apply(); }
 
+    static boolean glow(Context c) { return sp(c).getBoolean("glow", true); }
+    static void setGlow(Context c, boolean v) { sp(c).edit().putBoolean("glow", v).apply(); }
+    static boolean showDate(Context c) { return sp(c).getBoolean("show_date", true); }
+    static void setShowDate(Context c, boolean v) { sp(c).edit().putBoolean("show_date", v).apply(); }
     static boolean showLabels(Context c) { return sp(c).getBoolean(LABELS, true); }
 
     /** "Use Google TV's own Home": AR Home stops intercepting HOME until it is opened again. */

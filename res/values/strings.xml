@@ -132,4 +132,8 @@
     <string name="home_done">The Home button now opens AR Home</string>
     <string name="home_use">Use AR Home as Home</string>
     <string name="home_use_sub">The Home button opens Google TV now</string>
+    <string name="customize">Customize launcher</string>
+    <string name="glow">App glow</string>
+    <string name="glow_sub">Coloured light around the selected app</string>
+    <string name="show_date">Show date</string>
 </resources>

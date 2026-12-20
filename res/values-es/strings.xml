@@ -131,4 +131,8 @@
     <string name="home_done">El botón Inicio ya abre AR Home</string>
     <string name="home_use">Usar AR Home como inicio</string>
     <string name="home_use_sub">Ahora el botón Inicio abre Google TV</string>
+    <string name="customize">Personalizar launcher</string>
+    <string name="glow">Brillo de las apps</string>
+    <string name="glow_sub">Luz de color alrededor de la app seleccionada</string>
+    <string name="show_date">Mostrar fecha</string>
 </resources>

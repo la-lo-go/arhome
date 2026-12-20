@@ -9,7 +9,7 @@ public class IconView extends View {
     static final int SUN = 0, SPEAKER = 1, EYE = 2, MOON = 3, WIFI = 4, BT = 5, LABELS = 6, GRID = 7,
             GEAR = 8, TIMER = 9, POWER = 10, HELP = 11, PLUS = 12, BATTERY = 13, HEADPHONES = 14,
             CHECK = 15, BACK = 16, OPEN = 17, MINUS = 18, INFO = 19, HOME = 20, IMAGE = 21,
-            PLAY = 22, PAUSE = 23, REW = 24, FWD = 25, LINK = 26;
+            PLAY = 22, PAUSE = 23, REW = 24, FWD = 25, LINK = 26, SLIDERS = 27, CALENDAR = 28, GLOW = 29;
 
     private int type;
 
@@ -117,6 +117,31 @@ public class IconView extends View {
                 }
                 path.close();
                 c.drawPath(path, p);
+                break;
+            case SLIDERS:
+                for (int i = 0; i < 3; i++) {
+                    float y = cy + (i - 1) * 7 * u, k = cx + (i == 1 ? 4 : -4) * u;
+                    c.drawLine(cx - 10 * u, y, cx + 10 * u, y, p);
+                    p.setStyle(Paint.Style.FILL);
+                    c.drawCircle(k, y, 2.6f * u, p);
+                    p.setStyle(Paint.Style.STROKE);
+                }
+                break;
+            case CALENDAR:
+                r.set(cx - 9 * u, cy - 7 * u, cx + 9 * u, cy + 9 * u);
+                c.drawRoundRect(r, 2.5f * u, 2.5f * u, p);
+                c.drawLine(cx - 9 * u, cy - 2 * u, cx + 9 * u, cy - 2 * u, p);
+                c.drawLine(cx - 4.5f * u, cy - 10 * u, cx - 4.5f * u, cy - 5 * u, p);
+                c.drawLine(cx + 4.5f * u, cy - 10 * u, cx + 4.5f * u, cy - 5 * u, p);
+                break;
+            case GLOW:
+                r.set(cx - 6 * u, cy - 4 * u, cx + 6 * u, cy + 4 * u);
+                c.drawRoundRect(r, 1.5f * u, 1.5f * u, p);
+                int a0 = p.getAlpha();
+                p.setAlpha(a0 * 2 / 5);
+                r.set(cx - 10 * u, cy - 8 * u, cx + 10 * u, cy + 8 * u);
+                c.drawRoundRect(r, 4 * u, 4 * u, p);
+                p.setAlpha(a0);
                 break;
             case TIMER:
                 c.drawCircle(cx, cy + 1 * u, 8.5f * u, p);
