@@ -119,8 +119,17 @@ final class Backdrop extends FrameLayout {
                     @Override public void run() {
                         if (seq != loadSeq || mode != which) return;
                         if (b == null) { img.setImageDrawable(null); return; }
-                        boolean same = img.getDrawable() != null;
-                        img.setImageBitmap(b);
+                        android.graphics.drawable.Drawable old = img.getDrawable();
+                        if (old instanceof android.graphics.drawable.TransitionDrawable)
+                            old = ((android.graphics.drawable.TransitionDrawable) old).getDrawable(1);
+                        boolean same = old != null;
+                        if (same) {      // another picture: crossfade from the old one
+                            android.graphics.drawable.TransitionDrawable td = new android.graphics.drawable.TransitionDrawable(
+                                    new android.graphics.drawable.Drawable[]{old, new android.graphics.drawable.BitmapDrawable(getResources(), b)});
+                            td.setCrossFadeEnabled(true);
+                            img.setImageDrawable(td);
+                            td.startTransition(700);
+                        } else img.setImageBitmap(b);
                         if (!same) {     // fade in (own animator: the zoom uses animate() and would cancel it)
                             android.animation.ObjectAnimator.ofFloat(img, View.ALPHA, 0f, 1f).setDuration(600).start();
                         }

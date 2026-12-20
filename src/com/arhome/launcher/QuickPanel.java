@@ -702,12 +702,49 @@ public class QuickPanel extends FrameLayout {
         if (colorRow != sel) { leadSwatch(colorRow, Prefs.bgColor(c)); }
         sel = mode == Backdrop.COLOR ? colorRow : sel;
         sel = bgOption(IconView.IMAGE, Backdrop.DAILY, c.getString(R.string.bg_daily), wallSub(c, Backdrop.DAILY, R.string.bg_daily_sub), mode, sel, null);
+        if (mode == Backdrop.DAILY) picker(sel, Backdrop.DAILY);
         sel = bgOption(IconView.IMAGE, Backdrop.ART, c.getString(R.string.bg_art), wallSub(c, Backdrop.ART, R.string.bg_art_sub), mode, sel, null);
+        if (mode == Backdrop.ART) picker(sel, Backdrop.ART);
         sel = bgOption(IconView.IMAGE, Backdrop.PHOTO, c.getString(R.string.bg_photo), c.getString(R.string.bg_photo_sub), mode, sel, new Runnable() {
             @Override public void run() { close(); host.openPhotos(); }
         });
         if (first != null) first.requestFocus(); else if (sel != null) sel.requestFocus();
         firstRow = null;
+    }
+
+    /** Left / right on the chosen daily picture steps through other pictures; "‹ 2/8 ›" replaces the check mark. */
+    private void picker(final View row, final int which) {
+        final Context c = getContext();
+        final LinearLayout r = (LinearLayout) row;
+        r.removeViewAt(r.getChildCount() - 1);                 // the check mark
+        final TextView pos = Ui.text(c, "", 14, Ui.ACCENT, true);
+        pos.setPadding(Ui.dp(c, 8), 0, Ui.dp(c, 4), 0);
+        r.addView(pos);
+        final TextView sub = (TextView) r.getTag();
+        final Runnable show = new Runnable() {
+            @Override public void run() {
+                int n = Prefs.wallCount(c, which), p = Prefs.wallPick(c, which) % Math.max(1, n);
+                pos.setText("\u2039  " + (p + 1) + "/" + n + "  \u203A");
+                if (!Wallpapers.stale(c, which)) sub.setText(wallSub(c, which, R.string.bg_daily_sub));
+            }
+        };
+        show.run();
+        Wallpapers.onSaved = new Runnable() {
+            @Override public void run() { if (r.isAttachedToWindow()) show.run(); }
+        };
+        r.setOnKeyListener(new OnKeyListener() {
+            @Override public boolean onKey(View v, int code, KeyEvent e) {
+                int d = code == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : code == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 0;
+                if (d == 0) return false;
+                if (e.getAction() != KeyEvent.ACTION_DOWN) return true;
+                int n = Math.max(1, Prefs.wallCount(c, which));
+                Prefs.setWallPick(c, which, (Prefs.wallPick(c, which) % n + d + n) % n);
+                show.run();
+                sub.setText(R.string.bg_loading);
+                host.onBackdropChanged();
+                return true;
+            }
+        });
     }
 
     /** One choice of the background list; returns the row if it is the current one, else {@code sel}. */
@@ -1157,8 +1194,10 @@ public class QuickPanel extends FrameLayout {
         final TextView t = Ui.text(c, title, 16, Ui.TEXT, true);
         texts.addView(t);
         final TextView st = Ui.text(c, sub == null ? "" : sub, 12.5f, Ui.TEXT_DIM, false);
-        st.setMaxLines(1);
+        st.setSingleLine(true);
         st.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        st.setMarqueeRepeatLimit(-1);
+        st.setHorizontalFadingEdgeEnabled(true);
         if (sub == null) st.setVisibility(GONE);
         texts.addView(st);
         row.setTag(st);
@@ -1169,6 +1208,9 @@ public class QuickPanel extends FrameLayout {
             @Override public void onFocusChange(View v, boolean f) {
                 row.setBackground(Ui.round(f ? Ui.ROW_FOCUS : Color.TRANSPARENT, Ui.dp(c, 14)));
                 iv.setColor(f ? Ui.TEXT : Ui.TEXT_DIM);
+                // long subtitles scroll while the row has focus
+                st.setEllipsize(f ? android.text.TextUtils.TruncateAt.MARQUEE : android.text.TextUtils.TruncateAt.END);
+                st.setSelected(f);
             }
         });
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);

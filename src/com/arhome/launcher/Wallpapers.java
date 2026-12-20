@@ -30,6 +30,13 @@ final class Wallpapers {
     static final ExecutorService IO = Executors.newSingleThreadExecutor();
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static boolean busy;
+    private static Runnable pending;
+    /** Called on the main thread whenever a new picture has been saved (the quick panel shows its caption). */
+    static Runnable onSaved;
+
+    static boolean stale(Context c, int mode) {
+        return !file(c, mode).exists() || Prefs.wallDay(c, mode) != today() || Prefs.wallGot(c, mode) != Prefs.wallPick(c, mode);
+    }
 
     static File file(Context c, int mode) { return new File(c.getFilesDir(), "bg_" + mode + ".jpg"); }
 
@@ -42,37 +49,49 @@ final class Wallpapers {
     static void refresh(final Context ctx, final int mode, final Runnable done) {
         if (mode != Backdrop.DAILY && mode != Backdrop.ART) return;
         final Context c = ctx.getApplicationContext();
-        if (file(c, mode).exists() && Prefs.wallDay(c, mode) == today()) return;
-        if (busy) return;
+        if (!stale(c, mode)) return;
+        if (busy) { pending = done; return; }      // fetched again with the latest pick when this one ends
         busy = true;
+        final int pick = Prefs.wallPick(c, mode);
         IO.execute(new Runnable() {
             @Override public void run() {
                 boolean ok = false;
                 try {
-                    String[] got = mode == Backdrop.DAILY ? bing() : art();
+                    String[] got = mode == Backdrop.DAILY ? bing(pick) : art(pick);
                     byte[] data = get(got[0], mode == Backdrop.ART);
                     File tmp = new File(c.getFilesDir(), "bg_tmp.jpg");
                     try (FileOutputStream o = new FileOutputStream(tmp)) { o.write(data); }
                     ok = tmp.renameTo(file(c, mode));
-                    if (ok) Prefs.setWall(c, mode, today(), got[1]);
+                    if (ok) Prefs.setWall(c, mode, today(), pick, Integer.parseInt(got[2]), got[1]);
                 } catch (Exception e) {
                     android.util.Log.w("ARHome", "wallpaper " + mode + ": " + e);
-                } finally { busy = false; }
-                if (ok && done != null) MAIN.post(done);
+                }
+                final boolean saved = ok;
+                MAIN.post(new Runnable() {
+                    @Override public void run() {
+                        busy = false;
+                        Runnable next = pending != null ? pending : done;
+                        pending = null;
+                        if (saved && onSaved != null) onSaved.run();
+                        if (saved && done != null) done.run();
+                        if (saved && stale(c, mode)) refresh(c, mode, next);   // picked another one meanwhile
+                    }
+                });
             }
         });
     }
 
     /** {url, caption} of Bing's picture of the day, in the device's language. */
-    private static String[] bing() throws Exception {
+    private static String[] bing(int pick) throws Exception {
+        // Bing keeps the last 8 pictures: idx 0 is today's, 7 the oldest
         String mkt = Locale.getDefault().toLanguageTag();
-        JSONObject img = new JSONObject(new String(get("https://www.bing.com/HPImageArchive.aspx?format=js&idx=0&n=1&mkt=" + mkt, false), "UTF-8"))
+        JSONObject img = new JSONObject(new String(get("https://www.bing.com/HPImageArchive.aspx?format=js&idx=" + (pick % 8) + "&n=1&mkt=" + mkt, false), "UTF-8"))
                 .getJSONArray("images").getJSONObject(0);
-        return new String[]{"https://www.bing.com" + img.getString("urlbase") + "_1920x1080.jpg", img.optString("copyright", "Bing")};
+        return new String[]{"https://www.bing.com" + img.getString("urlbase") + "_1920x1080.jpg", img.optString("copyright", "Bing"), "8"};
     }
 
     /** {url, caption} of a landscape-format public-domain painting, a different one each day. */
-    private static String[] art() throws Exception {
+    private static String[] art(int pick) throws Exception {
         long day = today();
         // public-domain landscape paintings with some colour (about 70 in landscape format)
         String q = "https://api.artic.edu/api/v1/artworks/search?"
@@ -90,9 +109,9 @@ final class Wallpapers {
             if (th.optInt("width") > th.optInt("height") * 1.2) wide.add(a);
         }
         if (wide.isEmpty()) throw new Exception("no art");
-        JSONObject a = wide.get((int) (day % wide.size()));
+        JSONObject a = wide.get((int) ((day + pick) % wide.size()));
         String who = a.isNull("artist_title") ? "" : " · " + a.getString("artist_title");
-        return new String[]{"https://www.artic.edu/iiif/2/" + a.getString("image_id") + "/full/1686,/0/default.jpg", a.optString("title") + who};
+        return new String[]{"https://www.artic.edu/iiif/2/" + a.getString("image_id") + "/full/1686,/0/default.jpg", a.optString("title") + who, String.valueOf(wide.size())};
     }
 
     private static byte[] get(String url, boolean aic) throws Exception {

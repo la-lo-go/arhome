@@ -138,7 +138,7 @@
     <string name="show_date">Show date</string>
     <string name="background">Background</string>
     <string name="bg_black">Black</string>
-    <string name="bg_black_sub">Best for glasses: black is see-through</string>
+    <string name="bg_black_sub">Best for glasses</string>
     <string name="bg_app">App colour</string>
     <string name="bg_app_sub">Changes with the selected app</string>
     <string name="bg_color">Custom colour</string>
@@ -165,4 +165,5 @@
     <string name="photos_empty">There are no photos on this device. Copy some with a USB drive or an app like Send Files to TV.</string>
     <string name="photos_saving">Setting the background…</string>
     <string name="photos_error">Couldn\'t open that photo</string>
+    <string name="bg_loading">Loading…</string>
 </resources>
