@@ -58,7 +58,6 @@ public class QuickPanel extends FrameLayout {
         bg.setCornerRadius(r);
         bg.setStroke(Ui.dp(a, 1), 0x14FFFFFF);
         setBackground(bg);
-        setElevation(Ui.dp(a, 24));
         setClipToOutline(true);
         sv = new SnapScrollView(a, 28, 40);
         sv.setVerticalScrollBarEnabled(false);
@@ -104,7 +103,7 @@ public class QuickPanel extends FrameLayout {
         if (!open) return;
         open = false;
         inPage = false;
-        movingKey = null;
+        cancelMove();
         arrows.hide();
         stopMedia();
         animate().translationX(hiddenX()).setDuration(180).withEndAction(new Runnable() {
@@ -248,7 +247,7 @@ public class QuickPanel extends FrameLayout {
     private String movingKey;
     private boolean swallowUp;
     private boolean animateMove;
-    private static final float MOVE_SCALE = 1.06f;
+    private static final float MOVE_SCALE = 1.08f;
 
     /** A Google-TV-style tile: icon, title and state. Press = open it; hold OK = move it. */
     private View tile(final String key, int icon, String title, String sub, final boolean active, final Runnable click) {
@@ -355,6 +354,7 @@ public class QuickPanel extends FrameLayout {
         for (String k : all) if (findKey(k) != null) shown.add(k);
         int i = shown.indexOf(key), j = i + d;
         if (i < 0 || j < 0 || j >= shown.size()) return;
+        if (Math.abs(d) == 1 && i / 3 != j / 3) return;      // left/right stay in the row
         int ai = all.indexOf(key), aj = all.indexOf(shown.get(j));
         all.set(ai, shown.get(j));
         all.set(aj, key);
@@ -364,7 +364,7 @@ public class QuickPanel extends FrameLayout {
 
     private void grid(List<View> tiles, int cols) {
         Context c = getContext();
-        int gap = Ui.dp(c, 8);
+        int gap = Ui.dp(c, 12);
         for (int i = 0; i < tiles.size(); i += cols) {
             LinearLayout r = new LinearLayout(c);
             r.setOrientation(LinearLayout.HORIZONTAL);
@@ -382,16 +382,26 @@ public class QuickPanel extends FrameLayout {
     }
 
     private void rebuildKeepFocus(String key) {
+        boolean anim = animateMove;           // build() consumes the flag
         build();
         View v = findKey(key);
         if (v != null) v.requestFocus();
-        if (movingKey != null) updateArrows(animateMove ? 180 : 0);
+        if (movingKey != null) updateArrows(anim ? 200 : 0);
+    }
+
+    /** Leaves move mode without rebuilding (activity paused, panel closing). */
+    void cancelMove() {
+        movingKey = null;
+        swallowUp = false;
+        animateMove = false;
+        arrows.hide();
     }
 
     /** Redraws the chevrons from the current state once the rebuilt tile has been laid out. */
     private void updateArrows(int delay) {
         if (movingKey == null) return;
-        arrows.postDelayed(new Runnable() {
+        arrows.removeCallbacks(arrowsJob);
+        arrowsJob = new Runnable() {
             @Override public void run() {
                 if (movingKey == null || inPage) { arrows.hide(); return; }
                 View t = findKey(movingKey);
@@ -403,10 +413,13 @@ public class QuickPanel extends FrameLayout {
                 t.getLocationInWindow(a);
                 arrows.getLocationInWindow(b);
                 arrows.show(a[0] - b[0], a[1] - b[1], t.getWidth() * t.getScaleX(), t.getHeight() * t.getScaleY(),
-                        i > 0, i >= 0 && i < n - 1, i - 3 >= 0, i >= 0 && i + 3 < n);
+                        i % 3 > 0, i >= 0 && i % 3 < 2 && i + 1 < n, i - 3 >= 0, i >= 0 && i + 3 < n);
             }
-        }, delay);
+        };
+        arrows.postDelayed(arrowsJob, delay);
     }
+
+    private Runnable arrowsJob;
 
     /** Chevrons around the tile being moved (same style as the Home move arrows), only where it can move. */
     static class ArrowsView extends View {
@@ -434,9 +447,9 @@ public class QuickPanel extends FrameLayout {
 
         @Override protected void onDraw(Canvas c) {
             if (!visible) return;
-            float d = getResources().getDisplayMetrics().density, s = 6 * d, k = 4 * d, off = 5 * d;
+            float d = getResources().getDisplayMetrics().density, s = 7 * d, k = 5 * d, off = 3 * d;
             float cx = x + w / 2, cy = y + h / 2;
-            p.setStrokeWidth(2.5f * d);
+            p.setStrokeWidth(3 * d);
             if (left) {
                 path.reset();
                 path.moveTo(x - off, cy - s); path.lineTo(x - off - k, cy); path.lineTo(x - off, cy + s);
@@ -1035,7 +1048,7 @@ public class QuickPanel extends FrameLayout {
         final android.media.session.MediaController mc = currentMedia();
         if (mc == null) return;
         media = mc;
-        LinearLayout card = new LinearLayout(c);
+        final LinearLayout card = new LinearLayout(c);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(Ui.dp(c, 16), Ui.dp(c, 12), Ui.dp(c, 16), Ui.dp(c, 12));
         card.setBackground(Ui.round(0x0FFFFFFF, Ui.dp(c, 16)));
@@ -1106,7 +1119,11 @@ public class QuickPanel extends FrameLayout {
         mediaCb = new android.media.session.MediaController.Callback() {
             @Override public void onPlaybackStateChanged(android.media.session.PlaybackState state) { refresh.run(); }
             @Override public void onMetadataChanged(android.media.MediaMetadata m) { refresh.run(); }
-            @Override public void onSessionDestroyed() { stopMedia(); rebuildKeepFocusSafe(); }
+            @Override public void onSessionDestroyed() {
+                stopMedia();
+                if (card.hasFocus() && firstSlider != null) firstSlider.requestFocus();
+                card.setVisibility(GONE);
+            }
         };
         mc.registerCallback(mediaCb, ui);
         mediaTick = new Runnable() {
@@ -1115,7 +1132,6 @@ public class QuickPanel extends FrameLayout {
         ui.postDelayed(mediaTick, 1000);
     }
 
-    private void rebuildKeepFocusSafe() { if (open && !inPage) build(); if (open && firstRow != null && list.findFocus() == null) firstRow.requestFocus(); }
 
     private void seekBy(long d) {
         if (media == null) return;
@@ -1150,7 +1166,7 @@ public class QuickPanel extends FrameLayout {
         return iv;
     }
 
-    private void stopMedia() {
+    void stopMedia() {
         if (media != null && mediaCb != null) try { media.unregisterCallback(mediaCb); } catch (Exception ignored) {}
         media = null;
         mediaCb = null;
@@ -1179,13 +1195,14 @@ public class QuickPanel extends FrameLayout {
 
     /** Opened from Home: hold an app → "Continue watching". */
     void openContent(String pkg) {
+        boolean fromHome = !open;
         if (!open) host.openPanelForPage();
-        contentPage(pkg);
+        contentPage(pkg, fromHome);
     }
 
-    private void contentPage(final String pkg) {
+    private void contentPage(final String pkg, boolean fromHome) {
         final Context c = getContext();
-        openPage(Ui.label(c, pkg), null);
+        openPage(Ui.label(c, pkg), fromHome ? new Runnable() { @Override public void run() { close(); } } : null);
         View first = null;
         List<TvContent.Section> secs = TvContent.forPackage(c, pkg);
         if (secs.isEmpty()) hint(c.getString(R.string.cw_empty), Ui.TEXT_DIM);

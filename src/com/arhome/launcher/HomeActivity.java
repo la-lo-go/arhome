@@ -413,7 +413,7 @@ public class HomeActivity extends Activity {
         moveActions.removeAllViews();
         if (TvContent.has(this, pkg)) {   // the app publishes Watch next / channels for the TV home
             moveActions.addView(chip(getString(R.string.continue_watching), card, new Runnable() {
-                @Override public void run() { exitMove(); panel.openContent(pkg); }
+                @Override public void run() { exitMove(); panelFromCard = true; panel.openContent(pkg); }
             }));
         }
         moveActions.addView(chip(getString(R.string.remove_short), card, new Runnable() {
@@ -588,12 +588,15 @@ public class HomeActivity extends Activity {
 
     void openPanelForPage() { openPanel(); }
 
+    private boolean panelFromCard;
+
     void onPanelClosed() {
         scrim.animate().alpha(0f).setDuration(180).withEndAction(new Runnable() {
             @Override public void run() { scrim.setVisibility(View.GONE); }
         }).start();
         main.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
-        status.requestFocus();
+        if (panelFromCard) { panelFromCard = false; restoreFocus(); }   // back to the app it was opened from
+        else status.requestFocus();
     }
 
     void onLabelsChanged() { buildCards(true); }
@@ -747,6 +750,8 @@ public class HomeActivity extends Activity {
     @Override protected void onPause() {
         super.onPause();
         exitMove();
+        panel.cancelMove();       // a rebuild in onResume must not come back half-moved
+        panel.stopMedia();        // no 1 s progress ticks while another app is in front
         h.removeCallbacks(poll);
         try { unregisterReceiver(tick); } catch (Exception ignored) {}
         try { unregisterReceiver(pkgs); } catch (Exception ignored) {}

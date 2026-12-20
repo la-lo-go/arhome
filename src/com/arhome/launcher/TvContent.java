@@ -24,6 +24,8 @@ final class TvContent {
     private static final Uri PREVIEW = Uri.parse("content://android.media.tv/preview_program");
     private static final Uri CHANNELS = Uri.parse("content://android.media.tv/channel");
     private static final int PER_CHANNEL = 12;
+    private static final String[] COLS = {"package_name", "channel_id", "title", "episode_title", "season_display_number",
+            "episode_display_number", "last_playback_position_millis", "duration_millis", "intent_uri"};
 
     static final class Entry {
         String title, subtitle;
@@ -38,6 +40,13 @@ final class TvContent {
 
     private TvContent() {}
 
+    /** Watch next has no channel_id column. */
+    private static String[] wnCols() {
+        String[] r = new String[COLS.length - 1];
+        for (int i = 0, j = 0; i < COLS.length; i++) if (!"channel_id".equals(COLS[i])) r[j++] = COLS[i];
+        return r;
+    }
+
     static boolean allowed(Context c) {
         return c.checkSelfPermission(PERM) == PackageManager.PERMISSION_GRANTED;
     }
@@ -51,9 +60,8 @@ final class TvContent {
     private static int count(Context c, Uri uri, String pkg) {
         // TvProvider rejects selections from non-system apps, so filter here
         try (Cursor cur = c.getContentResolver().query(uri, new String[]{"package_name"}, null, null, null)) {
-            int n = 0;
-            while (cur != null && cur.moveToNext()) if (pkg.equals(cur.getString(0))) n++;
-            return n;
+            while (cur != null && cur.moveToNext()) if (pkg.equals(cur.getString(0))) return 1;
+            return 0;
         } catch (Exception e) {
             return 0;
         }
@@ -64,7 +72,7 @@ final class TvContent {
         List<Section> out = new ArrayList<>();
         if (!allowed(c)) return out;
         Section next = new Section();
-        try (Cursor cur = c.getContentResolver().query(WATCH_NEXT, null, null, null,
+        try (Cursor cur = c.getContentResolver().query(WATCH_NEXT, wnCols(), null, null,
                 "last_engagement_time_utc_millis DESC")) {
             while (cur != null && cur.moveToNext()) {
                 if (!pkg.equals(str(cur, "package_name"))) continue;
@@ -84,9 +92,10 @@ final class TvContent {
                 byChannel.put(cur.getLong(0), s);
             }
         } catch (Exception ignored) {}
-        try (Cursor cur = c.getContentResolver().query(PREVIEW, null, null, null, "weight DESC")) {
+        try (Cursor cur = c.getContentResolver().query(PREVIEW, COLS, null, null, "weight DESC")) {
             int chCol = cur == null ? -1 : cur.getColumnIndex("channel_id");
             while (cur != null && cur.moveToNext()) {
+                if (!pkg.equals(cur.getString(0))) continue;
                 Section s = byChannel.get(cur.getLong(chCol));
                 if (s == null || s.entries.size() >= PER_CHANNEL) continue;
                 Entry e = entry(c, cur);
