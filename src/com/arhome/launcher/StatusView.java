@@ -1,0 +1,182 @@
+package com.arhome.launcher;
+
+import android.content.Context;
+import android.graphics.*;
+import android.view.View;
+
+/**
+ * Top-right status: Wi-Fi, pack battery (percent + charging bolt) and a gear.
+ * It's also the button that opens the quick panel, so it only gets a background when focused.
+ */
+public class StatusView extends View {
+    int wifiLevel = -1;      // -1 = disconnected, 1..4
+    boolean ethernet = false;
+    int battery = -1;
+    boolean charging = false;
+    private float pulse = 0f;
+
+    private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint tp = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final RectF r = new RectF();
+    private final Path path = new Path();
+    private final float d;
+
+    public StatusView(Context c) {
+        super(c);
+        d = c.getResources().getDisplayMetrics().density;
+        tp.setTextSize(19 * d);
+        tp.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        tp.setFontFeatureSettings("tnum");
+        p.setStrokeCap(Paint.Cap.ROUND);
+        p.setStrokeJoin(Paint.Join.ROUND);
+        setFocusable(true);
+        setClickable(true);
+    }
+
+    void set(int wifi, boolean eth, int batt, boolean chg) {
+        wifiLevel = wifi; ethernet = eth; battery = batt; charging = chg;
+        invalidate();
+    }
+
+    @Override protected void onFocusChanged(boolean f, int dir, Rect prev) {
+        super.onFocusChanged(f, dir, prev);
+        invalidate();
+    }
+
+    @Override protected void onMeasure(int w, int h) {
+        float tw = tp.measureText("100%");
+        int width = (int) (18 * d + 26 * d + 20 * d + 34 * d + 8 * d + tw + 18 * d + 22 * d + 18 * d);
+        setMeasuredDimension(width, (int) (46 * d));
+    }
+
+    @Override protected void onDraw(Canvas c) {
+        float H = getHeight(), W = getWidth();
+        boolean f = isFocused();
+        if (f) {
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(0x2EFFFFFF);
+            r.set(d, d, W - d, H - d);
+            c.drawRoundRect(r, H / 2, H / 2, p);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(2 * d);
+            p.setColor(Ui.TEXT);
+            c.drawRoundRect(r, H / 2, H / 2, p);
+        }
+        int fg = f ? Ui.TEXT : 0xFFC9CCD4;
+        float x = 18 * d, cy = H / 2;
+        drawWifi(c, x, cy, fg);
+        x += 26 * d + 20 * d;
+        drawBattery(c, x, cy, fg);
+        x += 34 * d + 8 * d;
+        Paint.FontMetrics fm = tp.getFontMetrics();
+        tp.setColor(battColor(fg));
+        String bt = battery < 0 ? "--" : battery + "%";
+        c.drawText(bt, x, cy - (fm.ascent + fm.descent) / 2, tp);
+        x += tp.measureText("100%") + 18 * d;
+        drawGear(c, x + 11 * d, cy, fg);
+        if (charging) postInvalidateDelayed(60);
+    }
+
+    private void drawGear(Canvas c, float cx, float cy, int col) {
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(1.8f * d);
+        p.setColor(col);
+        c.drawCircle(cx, cy, 3 * d, p);
+        path.reset();
+        for (int i = 0; i < 16; i++) {
+            double a = Math.PI * 2 * i / 16 - Math.PI / 16;
+            float rad = (i % 2 == 0) ? 9.5f * d : 7f * d;
+            float x = cx + (float) Math.cos(a) * rad, y = cy + (float) Math.sin(a) * rad;
+            if (i == 0) path.moveTo(x, y); else path.lineTo(x, y);
+            double a2 = a + Math.PI / 8;
+            path.lineTo(cx + (float) Math.cos(a2) * rad, cy + (float) Math.sin(a2) * rad);
+        }
+        path.close();
+        c.drawPath(path, p);
+    }
+
+    private void drawWifi(Canvas c, float x, float cy, int col) {
+        float s = 26 * d, cx = x + s / 2, by = cy + s * 0.38f;
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(2.6f * d);
+        int dim = (col & 0x00FFFFFF) | 0x40000000;
+        if (ethernet) {
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(col);
+            c.drawRect(cx - 3 * d, cy - 10 * d, cx + 3 * d, cy - 4 * d, p);
+            c.drawRect(cx - 11 * d, cy + 4 * d, cx - 5 * d, cy + 10 * d, p);
+            c.drawRect(cx + 5 * d, cy + 4 * d, cx + 11 * d, cy + 10 * d, p);
+            p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(2 * d);
+            c.drawLine(cx, cy - 4 * d, cx, cy, p);
+            c.drawLine(cx - 8 * d, cy, cx + 8 * d, cy, p);
+            c.drawLine(cx - 8 * d, cy, cx - 8 * d, cy + 4 * d, p);
+            c.drawLine(cx + 8 * d, cy, cx + 8 * d, cy + 4 * d, p);
+            return;
+        }
+        for (int i = 1; i <= 3; i++) {
+            float rad = i * 6.2f * d;
+            boolean on = wifiLevel > 0 && wifiLevel >= i + (i == 3 ? 1 : 0);
+            p.setColor(on ? col : dim);
+            r.set(cx - rad, by - rad, cx + rad, by + rad);
+            c.drawArc(r, 225, 90, false, p);
+        }
+        p.setStyle(Paint.Style.FILL);
+        p.setColor(wifiLevel >= 0 ? col : dim);
+        c.drawCircle(cx, by - 0.5f * d, 2.2f * d, p);
+        if (wifiLevel < 0) {
+            p.setStyle(Paint.Style.STROKE);
+            p.setColor(0xFFFF6B6B);
+            p.setStrokeWidth(2.4f * d);
+            c.drawLine(cx - 10 * d, cy - 10 * d, cx + 10 * d, cy + 8 * d, p);
+        }
+    }
+
+    private int battColor(int normal) {
+        if (charging) return 0xFF4ADE80;
+        if (battery < 0) return normal;
+        if (battery <= 15) return 0xFFFF5A5A;
+        if (battery <= 30) return 0xFFFFC145;
+        return normal;
+    }
+
+    private void drawBattery(Canvas c, float x, float cy, int col) {
+        float bw = 30 * d, bh = 16 * d, rad = 4 * d, top = cy - bh / 2;
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(1.8f * d);
+        p.setColor((col & 0x00FFFFFF) | 0xB3000000);
+        r.set(x, top, x + bw, top + bh);
+        c.drawRoundRect(r, rad, rad, p);
+        p.setStyle(Paint.Style.FILL);
+        r.set(x + bw + 1.2f * d, cy - 3.5f * d, x + bw + 3.6f * d, cy + 3.5f * d);
+        c.drawRoundRect(r, 1.2f * d, 1.2f * d, p);
+        int lvl = battery < 0 ? 0 : battery;
+        float inset = 2.8f * d, fw = (bw - 2 * inset) * lvl / 100f;
+        if (charging) {
+            pulse = (pulse + 0.01f) % 1f;
+            float a = 0.6f + 0.4f * (float) Math.abs(Math.sin(pulse * Math.PI));
+            p.setColor(Color.argb((int) (255 * a), 0x4A, 0xDE, 0x80));
+        } else {
+            p.setColor(battColor(col));
+        }
+        r.set(x + inset, top + inset, x + inset + Math.max(fw, lvl > 0 ? 2 * d : 0), top + bh - inset);
+        c.drawRoundRect(r, 1.6f * d, 1.6f * d, p);
+        if (charging) {
+            float bx = x + bw / 2, s = bh * 0.9f;
+            path.reset();
+            path.moveTo(bx + 0.10f * s, cy - 0.55f * s);
+            path.lineTo(bx - 0.28f * s, cy + 0.06f * s);
+            path.lineTo(bx - 0.02f * s, cy + 0.06f * s);
+            path.lineTo(bx - 0.10f * s, cy + 0.55f * s);
+            path.lineTo(bx + 0.28f * s, cy - 0.06f * s);
+            path.lineTo(bx + 0.02f * s, cy - 0.06f * s);
+            path.close();
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(2.2f * d);
+            p.setColor(0xFF0B0B10);
+            c.drawPath(path, p);
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(Color.WHITE);
+            c.drawPath(path, p);
+        }
+    }
+}

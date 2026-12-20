@@ -1,0 +1,311 @@
+package com.arhome.launcher;
+
+import android.app.AlertDialog;
+import android.content.Context;
+import android.content.Intent;
+import android.graphics.*;
+import android.graphics.drawable.GradientDrawable;
+import android.provider.Settings;
+import android.view.Gravity;
+import android.view.KeyEvent;
+import android.view.View;
+import android.view.animation.DecelerateInterpolator;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+/** Side panel (like Google TV's quick settings) opened from the status button. */
+public class QuickPanel extends FrameLayout {
+    private final HomeActivity host;
+    private final LinearLayout list;
+    private final int width;
+    private boolean open;
+    private View firstRow;
+
+    QuickPanel(HomeActivity a) {
+        super(a);
+        host = a;
+        width = Ui.dp(a, 400);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(Ui.PANEL);
+        float r = Ui.dp(a, 24);
+        bg.setCornerRadii(new float[]{r, r, 0, 0, 0, 0, r, r});
+        setBackground(bg);
+        setElevation(Ui.dp(a, 24));
+        ScrollView sv = new ScrollView(a);
+        sv.setVerticalScrollBarEnabled(false);
+        sv.setClipToPadding(false);
+        list = new LinearLayout(a);
+        list.setOrientation(LinearLayout.VERTICAL);
+        list.setPadding(Ui.dp(a, 22), Ui.dp(a, 30), Ui.dp(a, 22), Ui.dp(a, 30));
+        sv.addView(list);
+        addView(sv, new LayoutParams(-1, -1));
+        setVisibility(GONE);
+        setTranslationX(width);
+    }
+
+    int panelWidth() { return width; }
+
+    boolean isOpen() { return open; }
+
+    void open() {
+        build();
+        open = true;
+        setVisibility(VISIBLE);
+        animate().translationX(0).setDuration(220).setInterpolator(new DecelerateInterpolator()).withEndAction(null).start();
+        if (firstRow != null) firstRow.requestFocus();
+    }
+
+    void close() {
+        if (!open) return;
+        open = false;
+        animate().translationX(width).setDuration(180).withEndAction(new Runnable() {
+            @Override public void run() { setVisibility(GONE); }
+        }).start();
+        host.onPanelClosed();
+    }
+
+    /** Rebuild rows (cheap) so values are always fresh. */
+    void build() {
+        list.removeAllViews();
+        firstRow = null;
+        final Context c = getContext();
+
+        TextView title = Ui.text(c, c.getString(R.string.quick_settings), 22, Ui.TEXT, true);
+        list.addView(title);
+        TextView batt = Ui.text(c, host.batterySummary(), 14, Ui.TEXT_DIM, false);
+        batt.setPadding(0, Ui.dp(c, 4), 0, Ui.dp(c, 8));
+        list.addView(batt);
+
+        // ---- glasses ----
+        if (Glasses.present(c)) {
+            section(Glasses.model(c));
+            if (Glasses.canWrite(c)) {
+                slider(IconView.SUN, R.string.brightness, Glasses.BRIGHTNESS, Glasses.BRIGHTNESS_MAX, 12, 1);
+                slider(IconView.SPEAKER, R.string.volume, Glasses.VOLUME, Glasses.VOLUME_MAX, 26, 0);
+                if (Glasses.get(c, Glasses.EYE_SUPPORTED, 0) == 1)
+                    toggle(IconView.EYE, c.getString(R.string.eye_protection), c.getString(R.string.eye_protection_sub),
+                            Glasses.get(c, Glasses.EYE, 0) == 1, new Toggle() {
+                                @Override public boolean flip(boolean v) { return Glasses.set(c, Glasses.EYE, v ? 1 : 0); }
+                            });
+                if (Glasses.get(c, Glasses.QUIET_SUPPORTED, 0) == 1)
+                    toggle(IconView.MOON, c.getString(R.string.quiet_mode), c.getString(R.string.quiet_mode_sub),
+                            Glasses.get(c, Glasses.QUIET, 0) == 1, new Toggle() {
+                                @Override public boolean flip(boolean v) { return Glasses.set(c, Glasses.QUIET, v ? 1 : 0); }
+                            });
+            } else {
+                hint(c.getString(R.string.needs_grant));
+            }
+            if (Glasses.model(c).contains("GT")) action(IconView.HELP, c.getString(R.string.glasses_buttons), c.getString(R.string.glasses_buttons_sub), new Runnable() {
+                @Override public void run() {
+                    new AlertDialog.Builder(c, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                            .setTitle(R.string.glasses_buttons)
+                            .setMessage(R.string.glasses_help)
+                            .setPositiveButton(R.string.ok, null).show();
+                }
+            });
+        }
+
+        // ---- connection ----
+        section(c.getString(R.string.connection));
+        action(IconView.WIFI, c.getString(R.string.wifi), host.wifiSummary(), settings(Settings.ACTION_WIFI_SETTINGS));
+        action(IconView.BT, c.getString(R.string.bluetooth), c.getString(R.string.bluetooth_sub), settings(Settings.ACTION_BLUETOOTH_SETTINGS));
+
+        // ---- home screen ----
+        section(c.getString(R.string.launcher));
+        toggle(IconView.LABELS, c.getString(R.string.show_labels), null, Prefs.showLabels(c), new Toggle() {
+            @Override public boolean flip(boolean v) { Prefs.setShowLabels(c, v); host.onLabelsChanged(); return true; }
+        });
+        action(IconView.GRID, c.getString(R.string.edit_home), null, new Runnable() {
+            @Override public void run() { host.openPicker(); }
+        });
+        if (SleepReceiver.available(c)) {
+            final TextView[] sub = new TextView[1];
+            View timer = action(IconView.TIMER, c.getString(R.string.sleep_timer), timerText(c), null);
+            sub[0] = (TextView) timer.getTag();
+            timer.setOnClickListener(new OnClickListener() {
+                @Override public void onClick(View v) {
+                    int left = SleepReceiver.minutesLeft(c), next = 0;
+                    for (int m : SleepReceiver.OPTIONS_MIN) if (m > left) { next = m; break; }
+                    SleepReceiver.schedule(c, next);
+                    sub[0].setText(timerText(c));
+                }
+            });
+            action(IconView.POWER, c.getString(R.string.sleep_now), c.getString(R.string.sleep_now_sub), new Runnable() {
+                @Override public void run() { close(); SleepReceiver.sleepNow(c); }
+            });
+        }
+        action(IconView.GEAR, c.getString(R.string.system_settings), null, settings(Settings.ACTION_SETTINGS));
+    }
+
+    private String timerText(Context c) {
+        int m = SleepReceiver.minutesLeft(c);
+        return m <= 0 ? c.getString(R.string.off) : c.getString(R.string.sleep_in, HomeActivity.duration(c, m));
+    }
+
+    private Runnable settings(final String action) {
+        return new Runnable() {
+            @Override public void run() {
+                try {
+                    getContext().startActivity(new Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                } catch (Exception e) {
+                    getContext().startActivity(new Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                }
+            }
+        };
+    }
+
+    // ---------- row builders ----------
+
+    private void section(String s) {
+        TextView t = Ui.text(getContext(), s.toUpperCase(), 12, 0xFF7E8494, true);
+        t.setLetterSpacing(0.08f);
+        t.setPadding(Ui.dp(getContext(), 12), Ui.dp(getContext(), 18), 0, Ui.dp(getContext(), 6));
+        list.addView(t);
+    }
+
+    private void hint(String s) {
+        TextView t = Ui.text(getContext(), s, 13, 0xFFFFC145, false);
+        t.setPadding(Ui.dp(getContext(), 12), Ui.dp(getContext(), 4), Ui.dp(getContext(), 12), Ui.dp(getContext(), 8));
+        list.addView(t);
+    }
+
+    private LinearLayout row(int icon, String title, String sub, View right) {
+        final Context c = getContext();
+        final LinearLayout row = new LinearLayout(c);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setMinimumHeight(Ui.dp(c, 56));
+        row.setPadding(Ui.dp(c, 12), Ui.dp(c, 8), Ui.dp(c, 14), Ui.dp(c, 8));
+        row.setFocusable(true);
+        row.setClickable(true);
+        final IconView iv = new IconView(c, icon);
+        iv.setColor(Ui.TEXT_DIM);
+        row.addView(iv, new LinearLayout.LayoutParams(Ui.dp(c, 26), Ui.dp(c, 26)));
+        LinearLayout texts = new LinearLayout(c);
+        texts.setOrientation(LinearLayout.VERTICAL);
+        texts.setPadding(Ui.dp(c, 16), 0, Ui.dp(c, 8), 0);
+        final TextView t = Ui.text(c, title, 16, Ui.TEXT, true);
+        texts.addView(t);
+        final TextView st = Ui.text(c, sub == null ? "" : sub, 12.5f, Ui.TEXT_DIM, false);
+        if (sub == null) st.setVisibility(GONE);
+        texts.addView(st);
+        row.setTag(st);
+        row.addView(texts, new LinearLayout.LayoutParams(0, -2, 1));
+        if (right != null) row.addView(right);
+        row.setBackground(Ui.round(Color.TRANSPARENT, Ui.dp(c, 14)));
+        row.setOnFocusChangeListener(new OnFocusChangeListener() {
+            @Override public void onFocusChange(View v, boolean f) {
+                row.setBackground(Ui.round(f ? 0x26FFFFFF : Color.TRANSPARENT, Ui.dp(c, 14)));
+                iv.setColor(f ? Ui.TEXT : Ui.TEXT_DIM);
+            }
+        });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = Ui.dp(c, 2);
+        list.addView(row, lp);
+        if (firstRow == null) firstRow = row;
+        return row;
+    }
+
+    private View action(int icon, String title, String sub, final Runnable r) {
+        LinearLayout row = row(icon, title, sub, null);
+        if (r != null) row.setOnClickListener(new OnClickListener() {
+            @Override public void onClick(View v) { r.run(); }
+        });
+        return row;
+    }
+
+    interface Toggle { boolean flip(boolean newValue); }
+
+    private void toggle(int icon, String title, String sub, boolean value, final Toggle t) {
+        final SwitchView sw = new SwitchView(getContext(), value);
+        LinearLayout row = row(icon, title, sub, sw);
+        row.setOnClickListener(new OnClickListener() {
+            @Override public void onClick(View v) {
+                boolean nv = !sw.on;
+                if (t.flip(nv)) sw.set(nv);
+            }
+        });
+    }
+
+    private void slider(int icon, int title, final String key, String maxKey, int defMax, final int min) {
+        final Context c = getContext();
+        final int max = Math.max(1, Glasses.get(c, maxKey, defMax));
+        final SliderView sl = new SliderView(c, min, max, Glasses.get(c, key, min));
+        final LinearLayout row = row(icon, c.getString(title), null, sl);
+        row.setOnKeyListener(new OnKeyListener() {
+            @Override public boolean onKey(View v, int code, KeyEvent e) {
+                if (e.getAction() != KeyEvent.ACTION_DOWN) return false;
+                int d = code == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : code == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 0;
+                if (d == 0) return false;
+                int nv = Math.max(min, Math.min(max, sl.value + d));
+                if (nv != sl.value && Glasses.set(c, key, nv)) sl.set(nv);
+                return true; // keep focus in the panel
+            }
+        });
+    }
+
+    // ---------- small widgets ----------
+
+    static class SwitchView extends View {
+        boolean on;
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF r = new RectF();
+
+        SwitchView(Context c, boolean on) {
+            super(c);
+            this.on = on;
+            setLayoutParams(new LinearLayout.LayoutParams(Ui.dp(c, 44), Ui.dp(c, 26)));
+        }
+
+        void set(boolean v) { on = v; invalidate(); }
+
+        @Override protected void onDraw(Canvas c) {
+            float h = getHeight(), w = getWidth();
+            p.setColor(on ? 0xFF4ADE80 : 0x40FFFFFF);
+            r.set(0, 0, w, h);
+            c.drawRoundRect(r, h / 2, h / 2, p);
+            p.setColor(on ? 0xFF0B0B10 : Ui.TEXT);
+            float rad = h / 2 - Ui.dp(getContext(), 3);
+            c.drawCircle(on ? w - h / 2 : h / 2, h / 2, rad, p);
+        }
+    }
+
+    static class SliderView extends View {
+        int value;
+        final int min, max;
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint tp = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF r = new RectF();
+
+        SliderView(Context c, int min, int max, int v) {
+            super(c);
+            this.min = min; this.max = max; this.value = v;
+            tp.setColor(Ui.TEXT_DIM);
+            tp.setTextSize(Ui.dp(c, 13));
+            tp.setTextAlign(Paint.Align.RIGHT);
+            tp.setFontFeatureSettings("tnum");
+            setLayoutParams(new LinearLayout.LayoutParams(Ui.dp(c, 150), Ui.dp(c, 26)));
+        }
+
+        void set(int v) { value = v; invalidate(); }
+
+        @Override protected void onDraw(Canvas c) {
+            float h = getHeight(), w = getWidth(), d = getResources().getDisplayMetrics().density;
+            String txt = value + "/" + max;
+            float tw = 40 * d;
+            c.drawText(txt, w, h / 2 + 5 * d, tp);
+            float x0 = 0, x1 = w - tw - 8 * d, th = 6 * d, cy = h / 2;
+            p.setColor(0x33FFFFFF);
+            r.set(x0, cy - th / 2, x1, cy + th / 2);
+            c.drawRoundRect(r, th / 2, th / 2, p);
+            float frac = (value - min) / (float) Math.max(1, max - min);
+            float xv = x0 + (x1 - x0) * frac;
+            p.setColor(Ui.TEXT);
+            r.set(x0, cy - th / 2, Math.max(x0 + th, xv), cy + th / 2);
+            c.drawRoundRect(r, th / 2, th / 2, p);
+            c.drawCircle(Math.max(x0 + th / 2, xv), cy, 8 * d, p);
+        }
+    }
+}

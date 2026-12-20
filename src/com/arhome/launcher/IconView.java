@@ -1,0 +1,137 @@
+package com.arhome.launcher;
+
+import android.content.Context;
+import android.graphics.*;
+import android.view.View;
+
+/** Small line icons drawn with Canvas so they stay crisp and need no assets. */
+public class IconView extends View {
+    static final int SUN = 0, SPEAKER = 1, EYE = 2, MOON = 3, WIFI = 4, BT = 5, LABELS = 6, GRID = 7,
+            GEAR = 8, TIMER = 9, POWER = 10, HELP = 11, PLUS = 12, BATTERY = 13;
+
+    private final int type;
+    private int color = Ui.TEXT;
+    private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final RectF r = new RectF();
+    private final Path path = new Path();
+
+    IconView(Context c, int type) {
+        super(c);
+        this.type = type;
+        p.setStrokeCap(Paint.Cap.ROUND);
+        p.setStrokeJoin(Paint.Join.ROUND);
+    }
+
+    void setColor(int c) { color = c; invalidate(); }
+
+    @Override protected void onDraw(Canvas c) {
+        float s = Math.min(getWidth(), getHeight());
+        float cx = getWidth() / 2f, cy = getHeight() / 2f, u = s / 24f; // 24-unit grid
+        p.setColor(color);
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(1.9f * u);
+        switch (type) {
+            case SUN:
+                c.drawCircle(cx, cy, 4.5f * u, p);
+                for (int i = 0; i < 8; i++) {
+                    double a = Math.PI / 4 * i;
+                    c.drawLine(cx + (float) Math.cos(a) * 7.5f * u, cy + (float) Math.sin(a) * 7.5f * u,
+                            cx + (float) Math.cos(a) * 10f * u, cy + (float) Math.sin(a) * 10f * u, p);
+                }
+                break;
+            case SPEAKER:
+                path.reset();
+                path.moveTo(cx - 9 * u, cy - 3.5f * u); path.lineTo(cx - 5 * u, cy - 3.5f * u);
+                path.lineTo(cx, cy - 8 * u); path.lineTo(cx, cy + 8 * u);
+                path.lineTo(cx - 5 * u, cy + 3.5f * u); path.lineTo(cx - 9 * u, cy + 3.5f * u); path.close();
+                c.drawPath(path, p);
+                r.set(cx - 2 * u, cy - 5 * u, cx + 6 * u, cy + 5 * u); c.drawArc(r, -50, 100, false, p);
+                r.set(cx - 2 * u, cy - 9 * u, cx + 10 * u, cy + 9 * u); c.drawArc(r, -50, 100, false, p);
+                break;
+            case EYE:
+                path.reset();
+                path.moveTo(cx - 10 * u, cy);
+                path.quadTo(cx, cy - 10 * u, cx + 10 * u, cy);
+                path.quadTo(cx, cy + 10 * u, cx - 10 * u, cy);
+                c.drawPath(path, p);
+                c.drawCircle(cx, cy, 3 * u, p);
+                break;
+            case MOON:
+                path.reset();
+                path.addCircle(cx, cy, 8.5f * u, Path.Direction.CW);
+                Path cut = new Path();
+                cut.addCircle(cx + 5 * u, cy - 4 * u, 7.5f * u, Path.Direction.CW);
+                path.op(cut, Path.Op.DIFFERENCE);
+                c.drawPath(path, p);
+                break;
+            case WIFI:
+                for (int i = 1; i <= 3; i++) {
+                    float rad = i * 4.6f * u;
+                    r.set(cx - rad, cy + 6 * u - rad, cx + rad, cy + 6 * u + rad);
+                    c.drawArc(r, 225, 90, false, p);
+                }
+                p.setStyle(Paint.Style.FILL);
+                c.drawCircle(cx, cy + 6 * u, 1.6f * u, p);
+                break;
+            case BT:
+                path.reset();
+                path.moveTo(cx - 5 * u, cy - 5 * u); path.lineTo(cx + 5 * u, cy + 5 * u);
+                path.lineTo(cx, cy + 10 * u); path.lineTo(cx, cy - 10 * u);
+                path.lineTo(cx + 5 * u, cy - 5 * u); path.lineTo(cx - 5 * u, cy + 5 * u);
+                c.drawPath(path, p);
+                break;
+            case LABELS:
+                r.set(cx - 10 * u, cy - 7 * u, cx + 10 * u, cy + 3 * u);
+                c.drawRoundRect(r, 2 * u, 2 * u, p);
+                c.drawLine(cx - 6 * u, cy + 8 * u, cx + 6 * u, cy + 8 * u, p);
+                break;
+            case GRID:
+                for (int i = 0; i < 4; i++) {
+                    float x = cx + (i % 2 == 0 ? -9 : 1) * u, y = cy + (i < 2 ? -9 : 1) * u;
+                    r.set(x, y, x + 8 * u, y + 8 * u);
+                    c.drawRoundRect(r, 2 * u, 2 * u, p);
+                }
+                break;
+            case GEAR:
+                c.drawCircle(cx, cy, 3.2f * u, p);
+                path.reset();
+                for (int i = 0; i < 16; i++) {
+                    double a = Math.PI * 2 * i / 16 - Math.PI / 16;
+                    float rad = (i % 2 == 0) ? 9.6f * u : 7.2f * u;
+                    float x = cx + (float) Math.cos(a) * rad, y = cy + (float) Math.sin(a) * rad;
+                    if (i == 0) path.moveTo(x, y); else path.lineTo(x, y);
+                    double a2 = a + Math.PI / 8;
+                    path.lineTo(cx + (float) Math.cos(a2) * rad, cy + (float) Math.sin(a2) * rad);
+                }
+                path.close();
+                c.drawPath(path, p);
+                break;
+            case TIMER:
+                c.drawCircle(cx, cy + 1 * u, 8.5f * u, p);
+                c.drawLine(cx, cy + 1 * u, cx, cy - 4 * u, p);
+                c.drawLine(cx, cy + 1 * u, cx + 3.5f * u, cy + 3 * u, p);
+                c.drawLine(cx - 3 * u, cy - 10 * u, cx + 3 * u, cy - 10 * u, p);
+                break;
+            case POWER:
+                r.set(cx - 8.5f * u, cy - 8 * u, cx + 8.5f * u, cy + 9 * u);
+                c.drawArc(r, -60, 300, false, p);
+                c.drawLine(cx, cy - 10 * u, cx, cy - 1 * u, p);
+                break;
+            case HELP:
+                r.set(cx - 10 * u, cy - 6 * u, cx + 10 * u, cy + 6 * u);
+                c.drawRoundRect(r, 5 * u, 5 * u, p);       // glasses frame
+                c.drawCircle(cx - 4.5f * u, cy, 2.6f * u, p);
+                c.drawCircle(cx + 4.5f * u, cy, 2.6f * u, p);
+                break;
+            case PLUS:
+                c.drawLine(cx - 8 * u, cy, cx + 8 * u, cy, p);
+                c.drawLine(cx, cy - 8 * u, cx, cy + 8 * u, p);
+                break;
+            case BATTERY:
+                r.set(cx - 9 * u, cy - 5 * u, cx + 7 * u, cy + 5 * u);
+                c.drawRoundRect(r, 2 * u, 2 * u, p);
+                c.drawLine(cx + 9.5f * u, cy - 2 * u, cx + 9.5f * u, cy + 2 * u, p);
+                break;
+        }
+    }
+}

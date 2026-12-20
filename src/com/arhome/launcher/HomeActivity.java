@@ -1,0 +1,740 @@
+package com.arhome.launcher;
+
+import android.animation.ArgbEvaluator;
+import android.animation.ValueAnimator;
+import android.app.Activity;
+import android.content.*;
+import android.database.ContentObserver;
+import android.graphics.*;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.GradientDrawable;
+import android.net.ConnectivityManager;
+import android.net.NetworkCapabilities;
+import android.net.wifi.WifiManager;
+import android.os.BatteryManager;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.Settings;
+import android.text.TextUtils;
+import android.text.format.DateFormat;
+import android.view.*;
+import android.view.animation.DecelerateInterpolator;
+import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
+
+public class HomeActivity extends Activity {
+    private static final float FOCUS_SCALE = 1.15f;
+    private static final float MOVE_SCALE = 1.24f;
+
+    private final Handler h = new Handler(Looper.getMainLooper());
+    private FrameLayout main;
+    private TextView clock, date, emptyHint, moveHint;
+    private LinearLayout moveActions, bottomBar;
+    private ArrowsView arrows;
+    private View movingCell;   // non-null while a Home card is being moved
+    private StatusView status;
+    private GlowView glow;
+    private HorizontalScrollView scroller;
+    private LinearLayout row;
+    private QuickPanel panel;
+    private View scrim;
+    private final List<View> cells = new ArrayList<>();
+    private String lastFocusedPkg;
+    private String builtSignature = "";
+
+    // last status, for the panel's summaries
+    private int lastBatt = -1, lastWifi = -1;
+    private boolean lastCharging, lastEth;
+
+    private final Runnable poll = new Runnable() {
+        @Override public void run() { refreshStatus(); h.postDelayed(this, 5000); }
+    };
+    private final BroadcastReceiver tick = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) {
+            String a = i.getAction();
+            if (Intent.ACTION_TIME_TICK.equals(a) || Intent.ACTION_TIME_CHANGED.equals(a) || Intent.ACTION_TIMEZONE_CHANGED.equals(a)) refreshClock();
+            else refreshStatus();
+        }
+    };
+    private final BroadcastReceiver pkgs = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) { buildCards(true); }
+    };
+    private ContentObserver battObs;
+
+    // ------------------------------------------------------------------ layout
+
+    @Override protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        Window w = getWindow();
+        w.setBackgroundDrawable(new ColorDrawable(Color.BLACK));
+        w.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(Color.BLACK); // black = transparent on birdbath glasses
+        main = new FrameLayout(this);
+        main.setClipChildren(false);
+        root.addView(main, new FrameLayout.LayoutParams(-1, -1));
+
+        glow = new GlowView(this);
+        main.addView(glow, new FrameLayout.LayoutParams(-1, -1));
+
+        // top bar: clock/date + status button (opens the quick panel)
+        int side = Ui.dp(this, 56);
+        LinearLayout top = new LinearLayout(this);
+        top.setOrientation(LinearLayout.HORIZONTAL);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        top.setPadding(side, Ui.dp(this, 36), side - Ui.dp(this, 6), 0);
+        LinearLayout timeBox = new LinearLayout(this);
+        timeBox.setOrientation(LinearLayout.VERTICAL);
+        clock = Ui.text(this, "", 40, Ui.TEXT, true);
+        clock.setIncludeFontPadding(false);
+        clock.setFontFeatureSettings("tnum");
+        date = Ui.text(this, "", 15, Ui.TEXT_DIM, true);
+        date.setPadding(Ui.dp(this, 2), Ui.dp(this, 4), 0, 0);
+        timeBox.addView(clock);
+        timeBox.addView(date);
+        top.addView(timeBox, new LinearLayout.LayoutParams(0, -2, 1));
+        status = new StatusView(this);
+        status.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { openPanel(); }
+        });
+        status.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+            @Override public void onFocusChange(View v, boolean f) {
+                if (f) glow.fadeOut();
+                dimCells();
+            }
+        });
+        top.addView(status, new LinearLayout.LayoutParams(-2, -2));
+        main.addView(top, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP));
+
+        // centre: horizontally scrolling row of app cards
+        LinearLayout centre = new LinearLayout(this);
+        centre.setOrientation(LinearLayout.VERTICAL);
+        centre.setGravity(Gravity.CENTER_HORIZONTAL);
+        centre.setClipChildren(false);
+        scroller = new HorizontalScrollView(this);
+        scroller.setHorizontalScrollBarEnabled(false);
+        scroller.setFillViewport(true);
+        scroller.setClipChildren(false);
+        scroller.setClipToPadding(false);
+        scroller.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER);
+        row.setClipChildren(false);
+        row.setClipToPadding(false);
+        row.setPadding(Ui.dp(this, 60), Ui.dp(this, 26), Ui.dp(this, 60), Ui.dp(this, 10));
+        scroller.addView(row, new FrameLayout.LayoutParams(-1, -2));
+        centre.addView(scroller, new LinearLayout.LayoutParams(-1, -2));
+        emptyHint = Ui.text(this, getString(R.string.empty_hint), 16, Ui.TEXT_DIM, false);
+        emptyHint.setGravity(Gravity.CENTER);
+        emptyHint.setPadding(0, Ui.dp(this, 18), 0, 0);
+        centre.addView(emptyHint, new LinearLayout.LayoutParams(-1, -2));
+
+        FrameLayout.LayoutParams cl = new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER);
+        cl.topMargin = Ui.dp(this, 24);
+        main.addView(centre, cl);
+
+        // bottom: all apps
+        LinearLayout bottom = bottomBar = new LinearLayout(this);
+        bottom.setGravity(Gravity.CENTER);
+        bottom.addView(pill(getString(R.string.all_apps), new View.OnClickListener() {
+            @Override public void onClick(View v) { startActivity(new Intent(HomeActivity.this, AppsActivity.class)); }
+        }));
+        FrameLayout.LayoutParams bl = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
+        bl.bottomMargin = Ui.dp(this, 40);
+        main.addView(bottom, bl);
+        // move-mode controls live at the bottom (in place of "All apps") so the row doesn't shift
+        LinearLayout moveBox = new LinearLayout(this);
+        moveBox.setOrientation(LinearLayout.VERTICAL);
+        moveHint = Ui.text(this, getString(R.string.move_hint), 15, Ui.TEXT_DIM, true);
+        moveHint.setGravity(Gravity.CENTER);
+        moveHint.setVisibility(View.GONE);
+        moveBox.addView(moveHint, new LinearLayout.LayoutParams(-1, -2));
+        moveActions = new LinearLayout(this);
+        moveActions.setGravity(Gravity.CENTER);
+        moveActions.setPadding(0, Ui.dp(this, 14), 0, 0);
+        moveActions.setVisibility(View.GONE);
+        moveBox.addView(moveActions, new LinearLayout.LayoutParams(-1, -2));
+        FrameLayout.LayoutParams mb = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
+        mb.bottomMargin = Ui.dp(this, 36);
+        main.addView(moveBox, mb);
+        arrows = new ArrowsView(this);
+        main.addView(arrows, new FrameLayout.LayoutParams(-1, -1));
+
+        // quick panel overlay
+        scrim = new View(this);
+        scrim.setBackgroundColor(0x99000000);
+        scrim.setAlpha(0f);
+        scrim.setVisibility(View.GONE);
+        root.addView(scrim, new FrameLayout.LayoutParams(-1, -1));
+        panel = new QuickPanel(this);
+        root.addView(panel, new FrameLayout.LayoutParams(panel.panelWidth(), -1, Gravity.END));
+
+        setContentView(root);
+        handleIntent(getIntent());
+        buildCards(true);
+    }
+
+    private TextView pill(String text, View.OnClickListener l) {
+        final TextView t = Ui.text(this, text, 14, Ui.TEXT_DIM, true);
+        t.setPadding(Ui.dp(this, 18), Ui.dp(this, 8), Ui.dp(this, 18), Ui.dp(this, 8));
+        t.setBackground(Ui.round(0x14FFFFFF, Ui.dp(this, 20)));
+        t.setFocusable(true);
+        t.setClickable(true);
+        t.setOnClickListener(l);
+        t.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+            @Override public void onFocusChange(View v, boolean f) {
+                t.setBackground(Ui.round(f ? 0xE6E8E8EC : 0x14FFFFFF, Ui.dp(HomeActivity.this, 20)));
+                t.setTextColor(f ? 0xFF0B0B10 : Ui.TEXT_DIM);
+                if (f) glow.fadeOut();
+                dimCells();
+            }
+        });
+        return t;
+    }
+
+    // ------------------------------------------------------------------ cards
+
+    private int cardWidth() {
+        int screenW = getResources().getDisplayMetrics().widthPixels;
+        int gap = Ui.dp(this, 30);
+        // five cards fit inside the central area; the edges of the glasses' image are soft
+        return (screenW - 2 * Ui.dp(this, 60) - 4 * gap) / 5;
+    }
+
+    void buildCards(boolean force) {
+        List<String> pins = new ArrayList<>();
+        for (String p : Prefs.pins(this)) if (Ui.usable(this, p)) pins.add(p);
+        String sig = TextUtils.join(",", pins) + "|" + Prefs.showLabels(this);
+        if (!force && sig.equals(builtSignature)) return;
+        builtSignature = sig;
+
+        row.removeAllViews();
+        cells.clear();
+        final boolean labels = Prefs.showLabels(this);
+        int w = cardWidth(), hgt = Math.round(w * 9f / 16f), gap = Ui.dp(this, 30);
+
+        for (final String pkg : pins) {
+            final int brand = Ui.brand(this, pkg);
+            final View card = Ui.card(this, pkg, w, hgt);
+            addCell(card, Ui.label(this, pkg), pkg, brand, w, hgt, gap, labels);
+            card.setId(View.generateViewId());
+            card.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    if (movingCell != null) { exitMove(); return; }
+                    Intent i = Ui.launchIntent(HomeActivity.this, pkg);
+                    if (i != null) startActivity(i);
+                }
+            });
+            card.setOnLongClickListener(new View.OnLongClickListener() {
+                @Override public boolean onLongClick(View v) {
+                    if (movingCell == null) enterMove((View) v.getParent());
+                    return true;
+                }
+            });
+            card.setOnKeyListener(new View.OnKeyListener() {
+                @Override public boolean onKey(View v, int code, KeyEvent e) {
+                    if (code == KeyEvent.KEYCODE_MENU && e.getAction() == KeyEvent.ACTION_UP) {
+                        if (movingCell == null) enterMove((View) v.getParent()); else exitMove();
+                        return true;
+                    }
+                    if (movingCell != null && movingCell == v.getParent() && e.getAction() == KeyEvent.ACTION_DOWN) {
+                        if (code == KeyEvent.KEYCODE_DPAD_LEFT) { moveBy(-1); return true; }
+                        if (code == KeyEvent.KEYCODE_DPAD_RIGHT) { moveBy(1); return true; }
+                        if (code == KeyEvent.KEYCODE_DPAD_UP) return true; // stay in the row while moving
+                    }
+                    return false;
+                }
+            });
+        }
+
+        // "+" card only on an empty Home; afterwards apps are added from "All apps"
+        if (!pins.isEmpty()) { finishBuild(pins); return; }
+        FrameLayout add = new FrameLayout(this);
+        float r = Ui.dp(this, 14);
+        GradientDrawable dash = new GradientDrawable();
+        dash.setCornerRadius(r);
+        dash.setColor(0xFF111116); // opaque: a translucent fill shows the focus shadow through it
+        dash.setStroke(Ui.dp(this, 2), 0x55FFFFFF, Ui.dp(this, 8), Ui.dp(this, 6));
+        add.setBackground(dash);
+        Ui.clipRound(add, r);
+        IconView plus = new IconView(this, IconView.PLUS);
+        plus.setColor(Ui.TEXT_DIM);
+        int ps = Math.round(hgt * 0.42f);
+        add.addView(plus, new FrameLayout.LayoutParams(ps, ps, Gravity.CENTER));
+        Ui.attachRing(add, r);
+        add.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { openPicker(); }
+        });
+        addCell(add, getString(R.string.add_apps), null, 0, w, hgt, gap, true);
+        finishBuild(pins);
+    }
+
+    private void finishBuild(List<String> pins) {
+        emptyHint.setVisibility(pins.isEmpty() ? View.VISIBLE : View.GONE);
+        restoreFocus();
+    }
+
+    private void addCell(final View card, String name, final String pkg, final int brand, int w, int hgt, int gap, boolean showLabel) {
+        LinearLayout cell = new LinearLayout(this);
+        cell.setOrientation(LinearLayout.VERTICAL);
+        cell.setGravity(Gravity.CENTER_HORIZONTAL);
+        cell.setClipChildren(false);
+        cell.setTag(pkg);
+        cell.addView(card, new LinearLayout.LayoutParams(w, hgt));
+        card.setOutlineSpotShadowColor(brand);
+        card.setOutlineAmbientShadowColor(brand);
+        final TextView label = Ui.text(this, name, 15, Ui.TEXT_DIM, true);
+        label.setGravity(Gravity.CENTER);
+        label.setSingleLine(true);
+        label.setEllipsize(TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(w + Ui.dp(this, 20), -2);
+        ll.topMargin = Ui.dp(this, 22);
+        label.setVisibility(showLabel ? View.VISIBLE : View.GONE);
+        cell.addView(label, ll);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+        if (!cells.isEmpty()) lp.leftMargin = gap - Ui.dp(this, 20);
+        row.addView(cell, lp);
+        cells.add(cell);
+
+        card.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+            @Override public void onFocusChange(View v, boolean f) {
+                boolean moving = movingCell != null && movingCell == v.getParent();
+                float sc = moving ? MOVE_SCALE : (f ? FOCUS_SCALE : 1f);
+                if (movingCell != null && !moving && f) exitMove();   // focus wandered to another card
+                v.animate().scaleX(sc).scaleY(sc)
+                        .translationZ((f || moving) && brand != 0 ? Ui.dp(HomeActivity.this, 14) : 0)
+                        .setDuration(170).setInterpolator(new DecelerateInterpolator()).start();
+                Ui.setFocusRing(HomeActivity.this, v, f || moving, brand == 0 ? Ui.TEXT : brand);
+                label.setTextColor(f ? Ui.TEXT : Ui.TEXT_DIM);
+                label.animate().translationY(f ? Ui.dp(HomeActivity.this, 6) : 0).setDuration(170).start();
+                if (f) {
+                    lastFocusedPkg = pkg == null ? "+" : pkg;
+                    if (brand == 0) glow.fadeOut(); else placeGlow(v, brand);
+                }
+                dimCells();
+            }
+        });
+    }
+
+    /** Unfocused cards fade back so only the focused one stands out. */
+    private void dimCells() {
+        View focused = null;
+        for (View c : cells) if (c.hasFocus()) focused = c;
+        if (movingCell != null) focused = movingCell;
+        float other = movingCell != null ? 0.22f : 0.42f;
+        for (View c : cells) c.animate().alpha(focused == null ? 0.85f : (c == focused ? 1f : other)).setDuration(170).start();
+    }
+
+    private void restoreFocus() {
+        if (panel != null && panel.isOpen()) return;
+        View target = null;
+        for (View c : cells) {
+            Object t = c.getTag();
+            if (lastFocusedPkg != null && (lastFocusedPkg.equals(t) || ("+".equals(lastFocusedPkg) && t == null))) target = c;
+        }
+        if (target == null && !cells.isEmpty()) target = cells.get(0);
+        if (target != null) {
+            final View card = ((ViewGroup) target).getChildAt(0);
+            card.post(new Runnable() { @Override public void run() { card.requestFocus(); } });
+        }
+    }
+
+    private void placeGlow(final View v, final int brand) {
+        if (v.getWidth() == 0) {
+            v.getViewTreeObserver().addOnGlobalLayoutListener(new ViewTreeObserver.OnGlobalLayoutListener() {
+                @Override public void onGlobalLayout() {
+                    v.getViewTreeObserver().removeOnGlobalLayoutListener(this);
+                    if (v.isFocused()) placeGlow(v, brand);
+                }
+            });
+            return;
+        }
+        // wait for the scroll that brings the card into view
+        v.postDelayed(new Runnable() {
+            @Override public void run() {
+                if (!v.isFocused()) return;
+                int[] a = new int[2], b = new int[2];
+                v.getLocationInWindow(a);
+                glow.getLocationInWindow(b);
+                glow.moveTo(a[0] - b[0] + v.getWidth() * v.getScaleX() / 2f, a[1] - b[1] + v.getHeight() * v.getScaleY() / 2f, brand);
+            }
+        }, 60);
+    }
+
+    // ------------------------------------------------------------------ move mode (hold OK on a card)
+
+    private void enterMove(View cell) {
+        movingCell = cell;
+        final View card = ((ViewGroup) cell).getChildAt(0);
+        final String pkg = (String) cell.getTag();
+        moveActions.removeAllViews();
+        moveActions.addView(chip(getString(R.string.remove_short), card, new Runnable() {
+            @Override public void run() {
+                List<String> pins = Prefs.pins(HomeActivity.this);
+                pins.remove(pkg);
+                Prefs.setPins(HomeActivity.this, pins);
+                exitMove();
+                lastFocusedPkg = null;
+                buildCards(true);
+            }
+        }));
+        moveActions.addView(chip(getString(R.string.app_info), card, new Runnable() {
+            @Override public void run() {
+                exitMove();
+                try {
+                    startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + pkg))
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                } catch (Exception ignored) {}
+            }
+        }));
+        moveActions.addView(chip(getString(R.string.done), card, new Runnable() {
+            @Override public void run() { exitMove(); }
+        }));
+        moveHint.setVisibility(View.VISIBLE);
+        moveActions.setVisibility(View.VISIBLE);
+        bottomBar.setVisibility(View.GONE);
+        card.animate().scaleX(MOVE_SCALE).scaleY(MOVE_SCALE).setDuration(160).start();
+        Ui.setFocusRing(this, card, true, Ui.brand(this, pkg));
+        dimCells();
+        updateArrows();
+    }
+
+    private void exitMove() {
+        if (movingCell == null) return;
+        View cell = movingCell;
+        movingCell = null;
+        View card = ((ViewGroup) cell).getChildAt(0);
+        moveHint.setVisibility(View.GONE);
+        moveActions.setVisibility(View.GONE);
+        bottomBar.setVisibility(View.VISIBLE);
+        arrows.hide();
+        card.requestFocus();
+        card.animate().scaleX(FOCUS_SCALE).scaleY(FOCUS_SCALE).setDuration(160).start();
+        dimCells();
+    }
+
+    private void moveBy(int d) {
+        int idx = cells.indexOf(movingCell), n = idx + d;
+        if (idx < 0 || n < 0 || n >= cells.size()) return;
+        cells.remove(idx);
+        cells.add(n, movingCell);
+        row.removeView(movingCell);
+        row.addView(movingCell, n);
+        int gap = Ui.dp(this, 30) - Ui.dp(this, 20);
+        List<String> pins = new ArrayList<>();
+        for (int i = 0; i < cells.size(); i++) {
+            LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) cells.get(i).getLayoutParams();
+            lp.leftMargin = i == 0 ? 0 : gap;
+            cells.get(i).setLayoutParams(lp);
+            pins.add((String) cells.get(i).getTag());
+        }
+        Prefs.setPins(this, pins);
+        builtSignature = TextUtils.join(",", pins) + "|" + Prefs.showLabels(this);
+        final View card = ((ViewGroup) movingCell).getChildAt(0);
+        card.requestFocus();
+        card.post(new Runnable() {
+            @Override public void run() {
+                card.requestRectangleOnScreen(new Rect(0, 0, card.getWidth(), card.getHeight()));
+                updateArrows();
+                placeGlow(card, Ui.brand(HomeActivity.this, (String) movingCell.getTag()));
+            }
+        });
+    }
+
+    private void updateArrows() {
+        if (movingCell == null) return;
+        final View card = ((ViewGroup) movingCell).getChildAt(0);
+        card.postDelayed(new Runnable() {
+            @Override public void run() {
+                if (movingCell == null) return;
+                int[] a = new int[2], b = new int[2];
+                card.getLocationInWindow(a);
+                arrows.getLocationInWindow(b);
+                int idx = cells.indexOf(movingCell);
+                arrows.show(a[0] - b[0], a[1] - b[1], card.getWidth() * card.getScaleX(), card.getHeight() * card.getScaleY(),
+                        idx > 0, idx < cells.size() - 1);
+            }
+        }, 180);
+    }
+
+    private TextView chip(String text, final View upTarget, final Runnable r) {
+        final TextView t = Ui.text(this, text, 14, Ui.TEXT, true);
+        t.setPadding(Ui.dp(this, 18), Ui.dp(this, 8), Ui.dp(this, 18), Ui.dp(this, 8));
+        t.setBackground(Ui.round(0x1FFFFFFF, Ui.dp(this, 20)));
+        t.setFocusable(true);
+        t.setClickable(true);
+        t.setNextFocusUpId(upTarget.getId());
+        t.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { r.run(); }
+        });
+        t.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+            @Override public void onFocusChange(View v, boolean f) {
+                t.setBackground(Ui.round(f ? 0xE6E8E8EC : 0x1FFFFFFF, Ui.dp(HomeActivity.this, 20)));
+                t.setTextColor(f ? 0xFF0B0B10 : Ui.TEXT);
+            }
+        });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+        lp.leftMargin = lp.rightMargin = Ui.dp(this, 6);
+        t.setLayoutParams(lp);
+        return t;
+    }
+
+    /** Chevrons either side of the card being moved. */
+    static class ArrowsView extends View {
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path path = new Path();
+        private float x, y, w, h;
+        private boolean left, right, visible;
+
+        ArrowsView(Context c) {
+            super(c);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeCap(Paint.Cap.ROUND);
+            p.setStrokeJoin(Paint.Join.ROUND);
+            p.setColor(Ui.TEXT);
+        }
+
+        void show(float x, float y, float w, float h, boolean left, boolean right) {
+            this.x = x; this.y = y; this.w = w; this.h = h; this.left = left; this.right = right;
+            visible = true;
+            invalidate();
+        }
+
+        void hide() { visible = false; invalidate(); }
+
+        @Override protected void onDraw(Canvas c) {
+            if (!visible) return;
+            float d = getResources().getDisplayMetrics().density, s = 9 * d, cy = y + h / 2, off = 18 * d;
+            p.setStrokeWidth(3 * d);
+            if (left) {
+                path.reset();
+                path.moveTo(x - off, cy - s); path.lineTo(x - off - s, cy); path.lineTo(x - off, cy + s);
+                c.drawPath(path, p);
+            }
+            if (right) {
+                path.reset();
+                path.moveTo(x + w + off, cy - s); path.lineTo(x + w + off + s, cy); path.lineTo(x + w + off, cy + s);
+                c.drawPath(path, p);
+            }
+        }
+    }
+
+    void openPicker() {
+        if (panel.isOpen()) panel.close();
+        startActivity(new Intent(this, PickerActivity.class));
+    }
+
+    // ------------------------------------------------------------------ quick panel
+
+    private void openPanel() {
+        main.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+        scrim.setVisibility(View.VISIBLE);
+        scrim.animate().alpha(1f).setDuration(200).start();
+        panel.open();
+    }
+
+    void onPanelClosed() {
+        scrim.animate().alpha(0f).setDuration(180).withEndAction(new Runnable() {
+            @Override public void run() { scrim.setVisibility(View.GONE); }
+        }).start();
+        main.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
+        status.requestFocus();
+    }
+
+    void onLabelsChanged() { buildCards(true); }
+
+    String batterySummary() {
+        if (lastBatt < 0) return getString(R.string.battery);
+        StringBuilder s = new StringBuilder(getString(R.string.battery)).append(' ').append(lastBatt).append("%  ·  ");
+        if (lastCharging) s.append(getString(lastBatt >= 100 ? R.string.charged : R.string.charging));
+        else {
+            s.append(getString(R.string.on_battery));
+            int m = BatteryEstimate.minutesLeft(this, lastBatt);
+            if (m > 0) s.append("  ·  ").append(getString(R.string.remaining, duration(this, m)));
+        }
+        return s.toString();
+    }
+
+    String wifiSummary() {
+        if (lastEth) return getString(R.string.ethernet);
+        if (lastWifi < 0) return getString(R.string.disconnected);
+        int[] q = {R.string.signal_weak, R.string.signal_weak, R.string.signal_fair, R.string.signal_good, R.string.signal_excellent};
+        return getString(R.string.connected) + "  ·  " + getString(q[Math.min(4, lastWifi)]);
+    }
+
+    static String duration(Context c, int minutes) {
+        return minutes >= 60 ? c.getString(R.string.hours_minutes, minutes / 60, minutes % 60) : c.getString(R.string.minutes, minutes);
+    }
+
+    // ------------------------------------------------------------------ status
+
+    private void refreshClock() {
+        Date now = new Date();
+        boolean h12 = "12".equals(Settings.System.getString(getContentResolver(), Settings.System.TIME_12_24));
+        clock.setText(DateFormat.format(h12 ? "h:mm a" : "HH:mm", now));
+        Locale l = getResources().getConfiguration().getLocales().get(0);
+        String d = new java.text.SimpleDateFormat(DateFormat.getBestDateTimePattern(l, "EEEEdMMMM"), l).format(now);
+        date.setText(d.isEmpty() ? d : Character.toUpperCase(d.charAt(0)) + d.substring(1));
+    }
+
+    private void refreshStatus() {
+        ContentResolver cr = getContentResolver();
+        // Pocket TV: the pack battery comes from its MCU via Settings.Global (BatteryManager reports a fake 50%)
+        int batt = Glasses.battery(cr);
+        boolean charging;
+        if (batt >= 0) {
+            charging = Glasses.charging(cr);
+        } else {
+            Intent bi = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+            boolean present = bi != null && bi.getBooleanExtra(BatteryManager.EXTRA_PRESENT, false);
+            if (present) {
+                batt = bi.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) * 100 / Math.max(1, bi.getIntExtra(BatteryManager.EXTRA_SCALE, 100));
+                int st = bi.getIntExtra(BatteryManager.EXTRA_STATUS, 0);
+                charging = st == BatteryManager.BATTERY_STATUS_CHARGING || st == BatteryManager.BATTERY_STATUS_FULL;
+            } else charging = false;
+        }
+        if (System.currentTimeMillis() < demoChargingUntil) charging = true;
+        if (batt >= 0) BatteryEstimate.sample(this, batt, charging);
+
+        int wifi = -1;
+        boolean eth = false;
+        try {
+            ConnectivityManager cm = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+            NetworkCapabilities nc = cm.getNetworkCapabilities(cm.getActiveNetwork());
+            if (nc != null && nc.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) eth = true;
+            else if (nc != null && nc.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
+                WifiManager wm = (WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
+                wifi = Math.max(1, WifiManager.calculateSignalLevel(wm.getConnectionInfo().getRssi(), 5));
+            }
+        } catch (Exception ignored) {}
+        lastBatt = batt; lastCharging = charging; lastWifi = wifi; lastEth = eth;
+        status.set(wifi, eth, batt, charging);
+    }
+
+    private long demoChargingUntil = 0;
+
+    // ------------------------------------------------------------------ lifecycle
+
+    private void handleIntent(Intent i) {
+        if (i == null) return;
+        String pins = i.getStringExtra("set_pins");             // scripted setup: --es set_pins "a,b,c"
+        if (pins != null) { Prefs.setPins(this, pins); lastFocusedPkg = null; }
+        if (i.hasExtra("show_labels")) Prefs.setShowLabels(this, i.getBooleanExtra("show_labels", true));
+        if (i.getBooleanExtra("demo_charging", false)) demoChargingUntil = System.currentTimeMillis() + 15000;
+        if (i.getBooleanExtra("open_panel", false)) h.postDelayed(new Runnable() {
+            @Override public void run() { openPanel(); }
+        }, 300);
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        BootReceiver.ensureHomeService(this);
+        buildCards(false);
+        refreshClock();
+        refreshStatus();
+        h.removeCallbacks(poll);
+        h.postDelayed(poll, 5000);
+        IntentFilter f = new IntentFilter(Intent.ACTION_TIME_TICK);
+        f.addAction(Intent.ACTION_TIME_CHANGED);
+        f.addAction(Intent.ACTION_TIMEZONE_CHANGED);
+        f.addAction(WifiManager.RSSI_CHANGED_ACTION);
+        f.addAction(WifiManager.NETWORK_STATE_CHANGED_ACTION);
+        f.addAction(ConnectivityManager.CONNECTIVITY_ACTION);
+        registerReceiver(tick, f);
+        IntentFilter pf = new IntentFilter(Intent.ACTION_PACKAGE_ADDED);
+        pf.addAction(Intent.ACTION_PACKAGE_REMOVED);
+        pf.addAction(Intent.ACTION_PACKAGE_CHANGED);
+        pf.addDataScheme("package");
+        registerReceiver(pkgs, pf);
+        battObs = new ContentObserver(h) {
+            @Override public void onChange(boolean self) { refreshStatus(); }
+        };
+        ContentResolver cr = getContentResolver();
+        cr.registerContentObserver(Settings.Global.getUriFor("battery"), false, battObs);
+        cr.registerContentObserver(Settings.Global.getUriFor("battery_discharging"), false, battObs);
+        if (panel.isOpen()) panel.build();
+        else restoreFocus();
+    }
+
+    @Override protected void onPause() {
+        super.onPause();
+        exitMove();
+        h.removeCallbacks(poll);
+        try { unregisterReceiver(tick); } catch (Exception ignored) {}
+        try { unregisterReceiver(pkgs); } catch (Exception ignored) {}
+        if (battObs != null) getContentResolver().unregisterContentObserver(battObs);
+    }
+
+    @Override public void onBackPressed() {
+        if (movingCell != null) { exitMove(); return; }
+        if (panel.isOpen()) panel.close();
+        // home screen: nothing to go back to
+    }
+
+    @Override protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        boolean scripted = i.hasExtra("set_pins") || i.hasExtra("show_labels") || i.hasExtra("demo_charging") || i.hasExtra("open_panel");
+        handleIntent(i);
+        if (scripted) { buildCards(true); refreshStatus(); return; }
+        // Home pressed while already home: close panel and go back to the first card
+        if (panel.isOpen()) panel.close();
+        lastFocusedPkg = null;
+        scroller.smoothScrollTo(0, 0);
+        restoreFocus();
+    }
+
+    // ------------------------------------------------------------------ glow
+
+    /** Soft brand-coloured light behind the focused card. Kept dim: on AR optics it is emitted light. */
+    static class GlowView extends View {
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private float cx = -1, cy = -1;
+        private int color = 0;
+        private ValueAnimator anim;
+
+        GlowView(Context c) { super(c); }
+
+        void fadeOut() { moveTo(cx, cy, color & 0x00FFFFFF); }
+
+        void moveTo(final float x, final float y, final int c) {
+            if (anim != null) anim.cancel();
+            final float sx = cx < 0 ? x : cx, sy = cy < 0 ? y : cy;
+            final int sc = cx < 0 ? (c & 0x00FFFFFF) : color;
+            anim = ValueAnimator.ofFloat(0f, 1f);
+            anim.setDuration(260);
+            anim.setInterpolator(new DecelerateInterpolator());
+            final ArgbEvaluator ev = new ArgbEvaluator();
+            anim.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
+                @Override public void onAnimationUpdate(ValueAnimator a) {
+                    float t = (float) a.getAnimatedValue();
+                    cx = sx + (x - sx) * t;
+                    cy = sy + (y - sy) * t;
+                    color = (int) ev.evaluate(t, sc, c);
+                    invalidate();
+                }
+            });
+            anim.start();
+        }
+
+        @Override protected void onDraw(Canvas canvas) {
+            if (cx < 0 || Color.alpha(color) == 0) return;
+            float rad = getWidth() * 0.28f;
+            int a = Math.round(Color.alpha(color) / 255f * 60);
+            int base = Color.argb(a, Color.red(color), Color.green(color), Color.blue(color));
+            p.setShader(new RadialGradient(cx, cy, rad, new int[]{base, base & 0x00FFFFFF}, null, Shader.TileMode.CLAMP));
+            canvas.drawCircle(cx, cy, rad, p);
+        }
+    }
+}
