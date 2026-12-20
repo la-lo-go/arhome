@@ -448,14 +448,15 @@ public class HomeActivity extends Activity {
                         .translationZ((f || moving) && brand != 0 ? Ui.dp(HomeActivity.this, 14) : 0)
                         .setDuration(170).setInterpolator(new DecelerateInterpolator()).start();
                 Ui.setFocusRing(HomeActivity.this, v, f || moving, brand == 0 ? Ui.TEXT : brand);
-                halo.animateTo(f || moving ? 1f : 0f);
+                boolean rowOpen = content != null && content.getVisibility() == View.VISIBLE;
+                halo.animateTo(!rowOpen && (f || moving) ? 1f : 0f);
                 label.setTextColor(f ? Ui.TEXT : Ui.TEXT_DIM);
                 // keep the same small gap under the scaled-up card
                 label.animate().translationY(f ? hgt * (FOCUS_SCALE - 1f) / 2f : 0).setDuration(170).start();
                 if (f) {
                     backdrop.setAppColor(brand);
                     lastFocusedPkg = pkg == null ? "+" : pkg;
-                    if (brand == 0 || !glowOn) glow.fadeOut(); else placeGlow(v, brand);
+                    if (rowOpen || brand == 0 || !glowOn) glow.fadeOut(); else placeGlow(v, brand);
                 }
                 dimCells();
             }
@@ -756,6 +757,8 @@ public class HomeActivity extends Activity {
         status.setFocusable(false);
         scroller.animate().alpha(0.35f).setDuration(150).start();
         scroller.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+        glow.fadeOut();
+        for (CardGlow h : halos.values()) h.animateTo(0f);
         content.post(new Runnable() {
             @Override public void run() {
                 // bottom of the row 24 dp above the app cards

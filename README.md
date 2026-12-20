@@ -2,7 +2,7 @@
 
 A small, ad-free launcher for Google TV, optimized for AR glasses. Works on any Google TV / Android TV device.
 
-![Home](docs/home.png)
+![Home](docs/home.jpg)
 
 ## Features
 
@@ -13,9 +13,7 @@ A small, ad-free launcher for Google TV, optimized for AR glasses. Works on any 
 - Backgrounds: none, app colour, a custom colour, Bing's photo of the day or a painting of the day.
 
 ![Quick settings](docs/panel.png)
-![All apps](docs/apps.png)
 ![Customize](docs/customize.png)
-![Painting of the day](docs/background.jpg)
 ![Continue watching](docs/cw.png)
 
 ## Install
