@@ -141,7 +141,9 @@ class ContentRow extends LinearLayout {
             @Override public void onFocusChange(View v, boolean f) {
                 if (f) {
                     android.graphics.drawable.GradientDrawable ring = new android.graphics.drawable.GradientDrawable();
-                    ring.setCornerRadius(Ui.dp(c, 12));
+                    // the stroke is drawn inset by half its width: shrink the radius by the same amount so
+                    // the ring follows the clipped corner exactly (otherwise artwork peeks out at the corners)
+                    ring.setCornerRadius(Ui.dp(c, 12) - Ui.dp(c, 3) / 2f);
                     ring.setStroke(Ui.dp(c, 3), Ui.TEXT);
                     card.setForeground(ring);
                 } else {

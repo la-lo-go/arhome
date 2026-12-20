@@ -624,6 +624,8 @@ public class HomeActivity extends Activity {
         content.setVisibility(View.VISIBLE);
         content.setAlpha(0f);
         timeBox.animate().alpha(0f).setDuration(150).start();          // room for the row on small screens
+        status.animate().alpha(0f).setDuration(150).start();
+        status.setFocusable(false);
         scroller.animate().alpha(0.35f).setDuration(150).start();
         scroller.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
         content.post(new Runnable() {
@@ -646,6 +648,8 @@ public class HomeActivity extends Activity {
         content.setVisibility(View.GONE);
         content.clear();
         timeBox.animate().alpha(1f).setDuration(150).start();
+        status.animate().alpha(1f).setDuration(150).start();
+        status.setFocusable(true);
         scroller.animate().alpha(1f).setDuration(150).start();
         scroller.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
         restoreFocus();
