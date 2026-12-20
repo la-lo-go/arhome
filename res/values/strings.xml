@@ -124,4 +124,12 @@
     <string name="episode_code_str">S%1$s · E%2$s</string>
     <string name="episode_only">Episode %1$s</string>
     <string name="move_hint_content">▲ continue watching  ·  ◀ ▶ to move  ·  OK to finish</string>
+    <string name="home_q_title">Use AR Home as your Home screen?</string>
+    <string name="home_q_sub">The Home button on your remote will open AR Home. In the next screen, turn on “AR Home: Home button” under Services. Android shows a generic warning there; AR Home only listens for the Home button.</string>
+    <string name="home_q_yes">Use AR Home</string>
+    <string name="not_now">Not now</string>
+    <string name="home_turn_on_hint">Scroll down to Services and turn on “AR Home: Home button”</string>
+    <string name="home_done">The Home button now opens AR Home</string>
+    <string name="home_use">Use AR Home as Home</string>
+    <string name="home_use_sub">The Home button opens Google TV now</string>
 </resources>

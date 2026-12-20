@@ -185,7 +185,11 @@ public class QuickPanel extends FrameLayout {
             @Override public void run() { accentPage(); }
         });
         leadSwatch(ar, Ui.ACCENT);
-        if (!Ui.stockHome(c).isEmpty() && Ui.usable(c, Ui.stockHome(c))) {
+        if (!HomeButton.on(c)) {
+            action(IconView.HOME, c.getString(R.string.home_use), c.getString(R.string.home_use_sub), new Runnable() {
+                @Override public void run() { close(); HomeButton.enable(host); }
+            });
+        } else if (!Ui.stockHome(c).isEmpty() && Ui.usable(c, Ui.stockHome(c))) {
             action(IconView.HOME, c.getString(R.string.use_stock), c.getString(R.string.use_stock_sub), new Runnable() {
                 @Override public void run() { close(); HomeKeyService.openStock(c); }
             });

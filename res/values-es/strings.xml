@@ -123,4 +123,12 @@
     <string name="episode_code_str">T%1$s · E%2$s</string>
     <string name="episode_only">Episodio %1$s</string>
     <string name="move_hint_content">▲ seguir viendo  ·  ◀ ▶ para mover  ·  OK para terminar</string>
+    <string name="home_q_title">¿Usar AR Home como pantalla de inicio?</string>
+    <string name="home_q_sub">El botón Inicio del mando abrirá AR Home. En la siguiente pantalla, activa «AR Home: botón Inicio» en Servicios. Android muestra un aviso genérico; AR Home solo detecta el botón Inicio.</string>
+    <string name="home_q_yes">Usar AR Home</string>
+    <string name="not_now">Ahora no</string>
+    <string name="home_turn_on_hint">Baja hasta Servicios y activa «AR Home: botón Inicio»</string>
+    <string name="home_done">El botón Inicio ya abre AR Home</string>
+    <string name="home_use">Usar AR Home como inicio</string>
+    <string name="home_use_sub">Ahora el botón Inicio abre Google TV</string>
 </resources>

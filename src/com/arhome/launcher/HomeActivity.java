@@ -79,7 +79,7 @@ public class HomeActivity extends Activity {
         w.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
                 | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
 
-        FrameLayout root = new FrameLayout(this);
+        root = new FrameLayout(this);
         root.setBackgroundColor(Color.BLACK); // black = transparent on birdbath glasses
         main = new FrameLayout(this);
         main.setClipChildren(false);
@@ -767,10 +767,25 @@ public class HomeActivity extends Activity {
             demoAudioUntil = System.currentTimeMillis() + 15000;
             status.setAudio(demoAudio);
         }
+        if (i.getBooleanExtra("remove_admin", false)) {          // restore.sh: an active admin can't be uninstalled
+            ((android.app.admin.DevicePolicyManager) getSystemService(DEVICE_POLICY_SERVICE))
+                    .removeActiveAdmin(new android.content.ComponentName(this, AdminReceiver.class));
+        }
         if (i.hasExtra("demo_low_battery")) HomeKeyService.demoLowBattery(i.getIntExtra("demo_low_battery", 15));
         if (i.getBooleanExtra("open_panel", false)) h.postDelayed(new Runnable() {
             @Override public void run() { openPanel(); }
         }, 300);
+    }
+
+    private FrameLayout root;
+    private View homeAsk;
+
+    /** First run without the Home-button service: ask once. */
+    private void maybeAskHome() {
+        if (homeAsk != null || Prefs.homeAsked(this) || HomeButton.on(this)) return;
+        homeAsk = HomeButton.ask(this, root, new View[] { main, panel }, new Runnable() {
+            @Override public void run() { homeAsk = null; buildCards(false); }
+        });
     }
 
     @Override protected void onResume() {
@@ -781,10 +796,12 @@ public class HomeActivity extends Activity {
             android.widget.Toast.makeText(this, R.string.back_to_arhome, android.widget.Toast.LENGTH_LONG).show();
         }
         BootReceiver.ensureHomeService(this);
+        HomeButton.checkPending(this);
         Power.restoreAfterStart(this);
         buildCards(false);
         refreshClock();
         refreshStatus();
+        maybeAskHome();
         h.removeCallbacks(poll);
         h.postDelayed(poll, 5000);
         IntentFilter f = new IntentFilter(Intent.ACTION_TIME_TICK);
@@ -834,6 +851,7 @@ public class HomeActivity extends Activity {
     }
 
     @Override public void onBackPressed() {
+        if (homeAsk != null) { ((Runnable) homeAsk.getTag()).run(); return; }
         if (content.getVisibility() == View.VISIBLE) { hideContent(); return; }
         if (movingCell != null) { exitMove(); return; }
         if (panel.isOpen() && !panel.back()) panel.close();

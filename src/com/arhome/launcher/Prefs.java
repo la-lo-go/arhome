@@ -49,6 +49,10 @@ final class Prefs {
     static boolean showLabels(Context c) { return sp(c).getBoolean(LABELS, true); }
 
     /** "Use Google TV's own Home": AR Home stops intercepting HOME until it is opened again. */
+    static boolean homeAsked(Context c) { return sp(c).getBoolean("home_asked", false); }
+    static void setHomeAsked(Context c, boolean v) { sp(c).edit().putBoolean("home_asked", v).apply(); }
+    static boolean homePending(Context c) { return sp(c).getBoolean("home_pending", false); }
+    static void setHomePending(Context c, boolean v) { sp(c).edit().putBoolean("home_pending", v).apply(); }
     static boolean stockMode(Context c) { return sp(c).getBoolean("stock_mode", false); }
 
     static void setStockMode(Context c, boolean v) { sp(c).edit().putBoolean("stock_mode", v).commit(); }

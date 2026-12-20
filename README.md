@@ -12,6 +12,7 @@ A small, ad-free launcher for Google TV, optimized for AR glasses. Works on any 
 - Now playing controls.
 - Low battery warning.
 
+![Continue watching](docs/cw.png)
 ![Quick settings](docs/panel.png)
 
 ## Install
@@ -30,13 +31,11 @@ This installs the app, makes the Home button open AR Home and grants the optiona
 
 ### Without a computer
 
-1. Install the APK with a file manager.
-2. Open AR Home once.
-3. Go to **Settings → System → Accessibility → AR Home** and turn it on.
+1. Install the APK with a file manager and open AR Home.
+2. It asks if you want to use it as your Home screen. Choose **Use AR Home**.
+3. In Accessibility, scroll down to **Services**, open **AR Home: Home button** and turn it on.
 
-Step 3 is what makes the Home button open AR Home. Google TV ignores the "default home app" setting, so AR Home uses an accessibility service that only listens for the Home key; it doesn't read the screen. You only do this once: it stays on after updates.
-
-If the option is greyed out, Android blocked it for sideloaded apps. Use adb instead.
+Google TV ignores the "default home app" setting, so AR Home uses an accessibility service that only listens for the Home key. Android shows a generic warning when you turn it on; AR Home doesn't read the screen or what you type. You only do this once: it stays on after updates. If you skip it, the same option is in quick settings.
 
 Glasses brightness, auto turn-off and Turn off now need the extra permissions that the adb script grants.
 
