@@ -47,7 +47,33 @@ final class FocusRing extends Drawable {
         c.drawRoundRect(r, rr, rr, p);
     }
 
+    private float dim, dimFrom;
+    private android.animation.ValueAnimator dimAnim;
+    private final Paint dp = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+    /** Darkens the card with a black overlay (0..1) instead of fading it, so it stays opaque. */
+    void dimTo(float target) {
+        if (dimAnim == null && dim == target) return;
+        if (dimAnim != null) dimAnim.cancel();
+        dimFrom = dim;
+        final float to = target;
+        dimAnim = android.animation.ValueAnimator.ofFloat(0f, 1f);
+        dimAnim.setDuration(170);
+        dimAnim.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() {
+            @Override public void onAnimationUpdate(android.animation.ValueAnimator a) {
+                dim = dimFrom + (to - dimFrom) * (Float) a.getAnimatedValue();
+                invalidateSelf();
+            }
+        });
+        dimAnim.start();
+    }
+
     @Override public void draw(Canvas c) {
+        if (dim > 0.001f) {
+            r.set(getBounds());
+            dp.setColor(alpha(0x000000, dim));
+            c.drawRoundRect(r, radius, radius, dp);
+        }
         if (!on) return;
         int style = Ui.ringStyle;
         p.setShader(null);
