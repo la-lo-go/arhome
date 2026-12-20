@@ -60,6 +60,14 @@ final class Audio {
         return c.getString(r == 5 ? R.string.bluetooth : R.string.out_headphones);
     }
 
+    /** Where sound goes now, for the status bar: 0 = default (glasses/HDMI/speaker), 1 = Bluetooth, 2 = wired/USB headphones. */
+    static int route(Context c) {
+        List<AudioDeviceInfo> o = outputs(c);
+        if (o.isEmpty()) return 0;
+        int r = rank(o.get(0).getType());
+        return r == 5 ? 1 : (r == 4 || r == 3) ? 2 : 0;
+    }
+
     static String currentOutput(Context c) {
         List<AudioDeviceInfo> o = outputs(c);
         return o.isEmpty() ? "—" : name(c, o.get(0));

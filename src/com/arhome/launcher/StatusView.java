@@ -13,6 +13,7 @@ public class StatusView extends View {
     boolean ethernet = false;
     int battery = -1;
     boolean charging = false;
+    int audio = 0;           // Audio.route(): 0 default, 1 Bluetooth, 2 wired headphones
     private float pulse = 0f;
 
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -51,13 +52,14 @@ public class StatusView extends View {
     static final int CHARGING_GREEN = 0xFF4ADE80;
 
     // layout (dp): pad, battery 27, 6, "54%", 16, wifi 26, 16, gear 20, pad
-    private static final float PAD = 16, BATT = 27, GAP_TXT = 6, GAP = 16, WIFI = 26, GEAR = 20;
+    private static final float PAD = 16, BATT = 27, GAP_TXT = 6, GAP = 16, WIFI = 26, AUDIO = 18, GEAR = 20;
     private float lastTextW = -1;
 
     private String battText() { return battery < 0 ? "--" : battery + "%"; }
 
     private float contentWidth() {
-        return (PAD + BATT + GAP_TXT + GAP + WIFI + GAP + GEAR + PAD) * d + tp.measureText(battText());
+        float extra = audio != 0 ? AUDIO + GAP : 0;
+        return (PAD + BATT + GAP_TXT + GAP + WIFI + GAP + extra + GEAR + PAD) * d + tp.measureText(battText());
     }
 
     @Override protected void onMeasure(int w, int h) {
@@ -92,8 +94,51 @@ public class StatusView extends View {
         x += tp.measureText(bt) + GAP * d;
         drawWifi(c, x, cy, fg);
         x += (WIFI + GAP) * d;
+        if (audio != 0) {
+            if (audio == 1) drawBt(c, x + AUDIO * d / 2, cy, fg); else drawHeadphones(c, x + AUDIO * d / 2, cy, fg);
+            x += (AUDIO + GAP) * d;
+        }
         drawGear(c, x + GEAR * d / 2, cy, fg);
         if (charging) postInvalidateDelayed(60);
+    }
+
+    void setAudio(int a) {
+        if (a == audio) return;
+        audio = a;
+        requestLayout();
+        invalidate();
+    }
+
+    private void drawBt(Canvas c, float cx, float cy, int col) {
+        float u = d;
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(2.2f * u);
+        p.setColor(col);
+        path.reset();
+        path.moveTo(cx - 6 * u, cy - 5 * u);
+        path.lineTo(cx + 6 * u, cy + 5 * u);
+        path.lineTo(cx, cy + 10 * u);
+        path.lineTo(cx, cy - 10 * u);
+        path.lineTo(cx + 6 * u, cy - 5 * u);
+        path.lineTo(cx - 6 * u, cy + 5 * u);
+        c.drawPath(path, p);
+    }
+
+    private void drawHeadphones(Canvas c, float cx, float cy, int col) {
+        float u = d;
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(2.2f * u);
+        p.setColor(col);
+        r.set(cx - 9 * u, cy - 9 * u, cx + 9 * u, cy + 9 * u);
+        c.drawArc(r, 180, 180, false, p);
+        p.setStyle(Paint.Style.FILL);
+        r.set(cx - 10.5f * u, cy + 1 * u, cx - 5 * u, cy + 10 * u);
+        c.drawRoundRect(r, 2 * u, 2 * u, p);
+        r.set(cx + 5 * u, cy + 1 * u, cx + 10.5f * u, cy + 10 * u);
+        c.drawRoundRect(r, 2 * u, 2 * u, p);
+        p.setStyle(Paint.Style.STROKE);
+        c.drawLine(cx - 9 * u, cy, cx - 9 * u, cy + 3 * u, p);
+        c.drawLine(cx + 9 * u, cy, cx + 9 * u, cy + 3 * u, p);
     }
 
     private void drawGear(Canvas c, float cx, float cy, int col) {

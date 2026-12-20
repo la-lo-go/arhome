@@ -656,10 +656,12 @@ public class HomeActivity extends Activity {
         } catch (Exception ignored) {}
         lastBatt = batt; lastCharging = charging; lastWifi = wifi; lastEth = eth;
         status.set(wifi, eth, batt, charging);
+        refreshAudio();
     }
 
     private long demoChargingUntil = 0, demoBattUntil = 0;
-    private int demoBatt;
+    private int demoBatt, demoAudio;
+    private long demoAudioUntil;
     private boolean demoBattCharging;
 
     // ------------------------------------------------------------------ lifecycle
@@ -675,6 +677,11 @@ public class HomeActivity extends Activity {
             demoBattCharging = i.getBooleanExtra("demo_battery_charging", false);
             demoBattUntil = System.currentTimeMillis() + 15000;
             refreshStatus();
+        }
+        if (i.hasExtra("demo_audio")) {                           // testing: --ei demo_audio 0|1|2
+            demoAudio = i.getIntExtra("demo_audio", 0);
+            demoAudioUntil = System.currentTimeMillis() + 15000;
+            status.setAudio(demoAudio);
         }
         if (i.hasExtra("demo_low_battery")) HomeKeyService.demoLowBattery(i.getIntExtra("demo_low_battery", 15));
         if (i.getBooleanExtra("open_panel", false)) h.postDelayed(new Runnable() {
@@ -714,8 +721,19 @@ public class HomeActivity extends Activity {
         ContentResolver cr = getContentResolver();
         cr.registerContentObserver(Settings.Global.getUriFor("battery"), false, battObs);
         cr.registerContentObserver(Settings.Global.getUriFor("battery_discharging"), false, battObs);
+        ((android.media.AudioManager) getSystemService(AUDIO_SERVICE)).registerAudioDeviceCallback(audioCb, h);
         if (panel.isOpen()) panel.build();
         else restoreFocus();
+    }
+
+    /** Headphones connected/disconnected: update the status icon right away. */
+    private final android.media.AudioDeviceCallback audioCb = new android.media.AudioDeviceCallback() {
+        @Override public void onAudioDevicesAdded(android.media.AudioDeviceInfo[] a) { refreshAudio(); }
+        @Override public void onAudioDevicesRemoved(android.media.AudioDeviceInfo[] a) { refreshAudio(); }
+    };
+
+    private void refreshAudio() {
+        status.setAudio(System.currentTimeMillis() < demoAudioUntil ? demoAudio : Audio.route(this));
     }
 
     @Override protected void onPause() {
@@ -725,6 +743,7 @@ public class HomeActivity extends Activity {
         try { unregisterReceiver(tick); } catch (Exception ignored) {}
         try { unregisterReceiver(pkgs); } catch (Exception ignored) {}
         if (battObs != null) getContentResolver().unregisterContentObserver(battObs);
+        ((android.media.AudioManager) getSystemService(AUDIO_SERVICE)).unregisterAudioDeviceCallback(audioCb);
     }
 
     @Override public void onBackPressed() {

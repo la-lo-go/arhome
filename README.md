@@ -21,6 +21,7 @@ A minimal, ad-free home screen for **Google TV**, designed for **AR glasses** �
   - Tiles with ••• have more options: hold OK (or press MENU).
   - **More**: show/hide app names, edit Home apps, **accent colour** (cyan by default, a few presets, or *Dynamic*: takes the colour of the app you select), screensaver options, **auto turn-off**, **use Google TV Home**
     (hands HOME back to the stock launcher; open AR Home from the apps row to switch back).
+- **Audio route at a glance**: a Bluetooth or headphones icon appears next to Wi-Fi when sound goes there (nothing when it plays on the glasses/TV).
 - **Low battery warning** over any app at 15 %, 10 % and 5 % (once each, reset when charging). Shown by the accessibility service, so it needs no overlay permission.
 - **Reorder like Google TV**: hold OK on an app → move it with ◀ ▶, remove it or open its app info.
 - **All apps**: hold OK on any app → open, add to / remove from Home, app info.
@@ -71,6 +72,7 @@ Pantalla de inicio minimalista y sin anuncios para **Google TV**, pensada para *
   **Bluetooth**, **Modo silencioso**, **Salvapantallas** (pulsar = verlo ya), **Apagar**, **Más** y **Ajustes**.
   Las casillas con ••• tienen más opciones: mantén pulsado OK (o MENÚ). En **Más**: nombres de apps, editar apps, **color de acento** (cian por defecto, varios colores o *Dinámico*, que toma el color de la app seleccionada), salvapantallas,
   **apagado automático** y **usar el inicio de Google TV** (para volver, abre AR Home desde la fila de apps).
+- **Salida de audio de un vistazo**: junto al Wi-Fi aparece un icono de Bluetooth o de auriculares cuando el sonido va por ahí (nada si suena en las gafas/tele).
 - **Aviso de batería baja** encima de cualquier app al 15 %, 10 % y 5 % (una vez cada uno; se reinicia al cargar).
 - Mantén pulsado OK en una app del inicio para moverla con ◀ ▶ (como en Google TV) o quitarla.
 - En "Todas las apps", mantén pulsado OK para añadir/quitar del inicio o ver la información de la app.

@@ -198,17 +198,10 @@ final class Ui {
                 android.graphics.Rect b = getBounds();
                 float cx = b.exactCenterX(), cy = b.exactCenterY(), rad = Math.min(b.width(), b.height()) / 2f;
                 float u = rad / 12f;
-                // soft shadow instead of a hard dark outline, accent disc, dark glyph
+                // flat: accent disc + dark glyph
                 p.setStyle(Paint.Style.FILL);
-                p.setColor(0x59000000);
-                cv.drawCircle(cx, cy + 1.2f * u, rad - 0.4f * u, p);
                 p.setColor(ACCENT);
-                cv.drawCircle(cx, cy, rad - 1.6f * u, p);
-                p.setStyle(Paint.Style.STROKE);       // keeps a light accent readable on white banners
-                p.setStrokeWidth(0.8f * u);
-                p.setColor(0x33000000);
-                cv.drawCircle(cx, cy, rad - 1.6f * u, p);
-                p.setStyle(Paint.Style.FILL);
+                cv.drawCircle(cx, cy, rad, p);
                 p.setColor(0xFF0B0B10);
                 if (number == null) {
                     p.setStyle(Paint.Style.STROKE);
