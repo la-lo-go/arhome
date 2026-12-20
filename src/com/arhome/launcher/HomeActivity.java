@@ -106,11 +106,11 @@ public class HomeActivity extends Activity {
         date.setVisibility(Prefs.showDate(this) ? View.VISIBLE : View.GONE);
         LinearLayout clockRow = new LinearLayout(this);
         clockRow.setOrientation(LinearLayout.HORIZONTAL);
-        clockRow.setGravity(Gravity.CENTER_VERTICAL);
+        clockRow.setBaselineAligned(true);   // weather sits on the clock's baseline
         clockRow.addView(clock);
         wxView = new WeatherView(this);
         LinearLayout.LayoutParams wl = new LinearLayout.LayoutParams(-2, -2);
-        wl.leftMargin = Ui.dp(this, 18);
+        wl.leftMargin = Ui.dp(this, 14);
         clockRow.addView(wxView, wl);
         timeBox.addView(clockRow);
         timeBox.addView(date);
@@ -159,6 +159,11 @@ public class HomeActivity extends Activity {
         row.setClipToPadding(false);
         row.setPadding(Ui.dp(this, 60), Ui.dp(this, 26), Ui.dp(this, 60), Ui.dp(this, 10));
         scroller.addView(row, new FrameLayout.LayoutParams(-1, -2));
+        row.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+            @Override public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
+                if (rowFits()) scroller.scrollTo(Math.max(0, row.getWidth() - scroller.getWidth()) / 2, 0);
+            }
+        });
         centre.addView(scroller, new LinearLayout.LayoutParams(-1, -2));
         emptyHint = Ui.text(this, getString(R.string.empty_hint), 16, Ui.TEXT_DIM, false);
         emptyHint.setGravity(Gravity.CENTER);
@@ -179,11 +184,7 @@ public class HomeActivity extends Activity {
         // bottom: all apps
         LinearLayout bottom = bottomBar = new LinearLayout(this);
         bottom.setGravity(Gravity.CENTER);
-        allAppsPill = pill(getString(R.string.all_apps), new View.OnClickListener() {
-            @Override public void onClick(View v) { startActivity(new Intent(HomeActivity.this, AppsActivity.class)); }
-        });
         allAppsArrow = arrowButton();
-        bottom.addView(allAppsPill);
         FrameLayout.LayoutParams bl = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
         bl.bottomMargin = Ui.dp(this, 40);
         main.addView(bottom, bl);
@@ -224,7 +225,7 @@ public class HomeActivity extends Activity {
     }
 
     private LinearLayout centreBox;
-    private View allAppsPill, allAppsArrow;
+    private View allAppsArrow;
 
     /** With the apps at the bottom, "All apps" becomes a small arrow under them. */
     private View arrowButton() {
@@ -278,16 +279,11 @@ public class HomeActivity extends Activity {
         centreBox.setLayoutParams(lp);
 
         // "All apps": a pill at the bottom when the apps are centred, an arrow right under them otherwise
-        View want = ap == 0 ? allAppsPill : allAppsArrow;
-        View other = ap == 0 ? allAppsArrow : allAppsPill;
-        if (other.getParent() != null) ((ViewGroup) other.getParent()).removeView(other);
-        if (want.getParent() == null) {
-            if (ap == 0) bottomBar.addView(want);
-            else {
-                LinearLayout.LayoutParams al = new LinearLayout.LayoutParams(Ui.dp(this, 64), Ui.dp(this, 34));
-                al.topMargin = Ui.dp(this, 8);
-                centreBox.addView(want, al);
-            }
+        // "All apps" is always a small arrow right under the row
+        if (allAppsArrow.getParent() == null) {
+            LinearLayout.LayoutParams al = new LinearLayout.LayoutParams(Ui.dp(this, 64), Ui.dp(this, 34));
+            al.topMargin = Ui.dp(this, 8);
+            centreBox.addView(allAppsArrow, al);
         }
         FrameLayout.LayoutParams bl = (FrameLayout.LayoutParams) bottomBar.getLayoutParams();
         bl.bottomMargin = Ui.dp(this, 40) + (sBottom ? barH : 0);
@@ -463,7 +459,14 @@ public class HomeActivity extends Activity {
         if (cell == null) return;
         int target = cell.getLeft() + cell.getWidth() / 2 - scroller.getWidth() / 2;
         int max = Math.max(0, row.getWidth() - scroller.getWidth());
+        if (rowFits()) target = max / 2;   // all apps visible: keep the row still and centred
         scroller.smoothScrollTo(Math.max(0, Math.min(max, target)), 0);
+    }
+
+    /** The apps fit on screen and only the row's side padding overflows. */
+    private boolean rowFits() {
+        int over = row.getWidth() - scroller.getWidth();
+        return over <= row.getPaddingLeft() + row.getPaddingRight();
     }
 
     /** Unfocused cards fade back so only the focused one stands out. */

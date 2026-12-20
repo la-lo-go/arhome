@@ -11,7 +11,7 @@ public class WeatherView extends View {
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint tp = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final float d;
-    private static final float ICON = 24, GAP = 7;
+    private static final float ICON = 18, GAP = 6;
 
     public WeatherView(Context c) {
         super(c);
@@ -35,18 +35,34 @@ public class WeatherView extends View {
         invalidate();
     }
 
+    // sized to half the clock: the digits are about half as tall, and the view sits on the clock's baseline
     @Override protected void onMeasure(int w, int h) {
-        setMeasuredDimension((int) Math.ceil((ICON + GAP) * d + tp.measureText(text()) + 2 * d), (int) (30 * d));
+        Paint.FontMetrics fm = tp.getFontMetrics();
+        setMeasuredDimension((int) Math.ceil((ICON + GAP) * d + tp.measureText(text()) + 2 * d),
+                (int) Math.ceil(-fm.ascent + fm.descent));
+    }
+
+    @Override public int getBaseline() { return (int) Math.ceil(-tp.getFontMetrics().ascent); }
+
+    /** Height of the digits, measured from the baseline. */
+    private float capH() {
+        Rect r = new Rect();
+        tp.getTextBounds("0", 0, 1, r);
+        return -r.top;
     }
 
     @Override protected void onDraw(Canvas c) {
         if (wxCode < 0) return;
         int col = Ui.TEXT_DIM;
-        float cy = getHeight() / 2f;
+        float base = getBaseline(), cap = capH();
+        float cy = base - cap / 2f;                     // icon centred on the digits
+        float k = cap * 1.25f / (20 * d);               // the icon is drawn about 20 dp tall at k = 1
+        c.save();
+        c.scale(k, k, ICON * d / 2, cy);
         drawIcon(c, ICON * d / 2, cy, col);
+        c.restore();
         tp.setColor(col);
-        Paint.FontMetrics fm = tp.getFontMetrics();
-        c.drawText(text(), (ICON + GAP) * d, cy - (fm.ascent + fm.descent) / 2, tp);
+        c.drawText(text(), (ICON + GAP) * d, base, tp);
     }
 
     private Path cloud(float cx, float cy, float k) {
