@@ -9,7 +9,7 @@ public class IconView extends View {
     static final int SUN = 0, SPEAKER = 1, EYE = 2, MOON = 3, WIFI = 4, BT = 5, LABELS = 6, GRID = 7,
             GEAR = 8, TIMER = 9, POWER = 10, HELP = 11, PLUS = 12, BATTERY = 13, HEADPHONES = 14,
             CHECK = 15, BACK = 16, OPEN = 17, MINUS = 18, INFO = 19, HOME = 20, IMAGE = 21,
-            PLAY = 22, PAUSE = 23, REW = 24, FWD = 25, LINK = 26, SLIDERS = 27, CALENDAR = 28, GLOW = 29, DOWN = 30, CLOUD = 31, BAR = 32, CLOCK = 33;
+            PLAY = 22, PAUSE = 23, REW = 24, FWD = 25, LINK = 26, SLIDERS = 27, CALENDAR = 28, GLOW = 29, DOWN = 30, CLOUD = 31, BAR = 32, CLOCK = 33, UP = 34;
 
     private int type;
 
@@ -137,6 +137,11 @@ public class IconView extends View {
             case DOWN:
                 path.reset();
                 path.moveTo(cx - 7 * u, cy - 3.5f * u); path.lineTo(cx, cy + 3.5f * u); path.lineTo(cx + 7 * u, cy - 3.5f * u);
+                c.drawPath(path, p);
+                break;
+            case UP:
+                path.reset();
+                path.moveTo(cx - 7 * u, cy + 3.5f * u); path.lineTo(cx, cy - 3.5f * u); path.lineTo(cx + 7 * u, cy + 3.5f * u);
                 c.drawPath(path, p);
                 break;
             case CLOUD: {

@@ -192,4 +192,5 @@
     <string name="wx_loc_searching">Searching…</string>
     <string name="wx_loc_none">No cities found</string>
     <string name="wx_loc_error">Could not search. Check the connection.</string>
+    <string name="back_home">Back to Home</string>
 </resources>

@@ -4,7 +4,12 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.Settings;
+import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import java.util.List;
@@ -14,15 +19,68 @@ public class AppsActivity extends GridActivity {
     @Override String title() { return getString(R.string.apps_title); }
     @Override String hint() { return getString(R.string.hold_hint); }
 
+    private TextView editBtn;
+
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
-        headerButton(getString(R.string.edit_home), new View.OnClickListener() {
+        ((ViewGroup) findViewById(android.R.id.content)).addView(upArrow(),
+                new FrameLayout.LayoutParams(Ui.dp(this, 48), Ui.dp(this, 34), Gravity.TOP | Gravity.CENTER_HORIZONTAL));
+        editBtn = headerButton(getString(R.string.edit_home), new View.OnClickListener() {
             @Override public void onClick(View v) {
                 startActivity(new Intent(AppsActivity.this, PickerActivity.class));
                 finish();
             }
         }, true);
         refreshBadges();
+    }
+
+    /** Small up chevron at the top centre: back to Home (mirror of Home's "All apps" arrow). */
+    private View upArrow() {
+        final FrameLayout b = new FrameLayout(this);
+        final IconView ic = new IconView(this, IconView.UP);
+        ic.setColor(Ui.TEXT_DIM);
+        b.addView(ic, new FrameLayout.LayoutParams(Ui.dp(this, 24), Ui.dp(this, 24), Gravity.CENTER));
+        b.setBackground(Ui.round(0x14FFFFFF, Ui.dp(this, 17)));
+        b.setFocusable(true);
+        b.setClickable(true);
+        b.setContentDescription(getString(R.string.back_home));
+        b.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { finish(); }
+        });
+        b.setOnKeyListener(new View.OnKeyListener() {
+            @Override public boolean onKey(View v, int code, KeyEvent e) {
+                if (code != KeyEvent.KEYCODE_DPAD_UP) return false;
+                if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) finish();
+                return true;
+            }
+        });
+        b.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+            @Override public void onFocusChange(View v, boolean f) {
+                b.setBackground(Ui.round(f ? 0xE6E8E8EC : 0x14FFFFFF, Ui.dp(AppsActivity.this, 17)));
+                ic.setColor(f ? 0xFF0B0B10 : Ui.TEXT_DIM);
+            }
+        });
+        return b;
+    }
+
+    /** UP on the top row goes Home; RIGHT from the top-right app reaches "Edit Home apps". */
+    @Override public boolean dispatchKeyEvent(KeyEvent e) {
+        View f = getCurrentFocus();
+        int idx = -1;
+        for (int i = 0; i < cellList.size() && i < PER_ROW; i++) if (cellList.get(i).card == f) idx = i;
+        if (idx >= 0) {
+            int code = e.getKeyCode();
+            boolean last = idx == PER_ROW - 1 || idx == cellList.size() - 1;
+            if (code == KeyEvent.KEYCODE_DPAD_UP) {
+                if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) finish();
+                return true;
+            }
+            if (code == KeyEvent.KEYCODE_DPAD_RIGHT && last && editBtn != null) {
+                if (e.getAction() == KeyEvent.ACTION_DOWN) editBtn.requestFocus();
+                return true;
+            }
+        }
+        return super.dispatchKeyEvent(e);
     }
 
     @Override protected void onResume() {
