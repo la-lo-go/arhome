@@ -66,7 +66,15 @@ public class HomeActivity extends Activity {
         }
     };
     private final BroadcastReceiver pkgs = new BroadcastReceiver() {
-        @Override public void onReceive(Context c, Intent i) { buildCards(true); }
+        // some TVs send PACKAGE_CHANGED for their own apps every minute: only rebuild for a pinned app,
+        // otherwise rebuilding the row makes it lose focus for a moment
+        @Override public void onReceive(Context c, Intent i) {
+            String pkg = i.getData() == null ? null : i.getData().getSchemeSpecificPart();
+            boolean pinned = pkg != null && Prefs.pins(c).contains(pkg);
+            boolean hadFocus = row.hasFocus();
+            buildCards(pinned && !Intent.ACTION_PACKAGE_CHANGED.equals(i.getAction()));
+            if (hadFocus && !row.hasFocus()) restoreFocus();
+        }
     };
     private ContentObserver battObs;
 

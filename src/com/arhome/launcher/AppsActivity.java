@@ -23,8 +23,9 @@ public class AppsActivity extends GridActivity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
-        ((ViewGroup) findViewById(android.R.id.content)).addView(upArrow(),
-                new FrameLayout.LayoutParams(Ui.dp(this, 48), Ui.dp(this, 34), Gravity.TOP | Gravity.CENTER_HORIZONTAL));
+        FrameLayout.LayoutParams ul = new FrameLayout.LayoutParams(Ui.dp(this, 52), Ui.dp(this, 26), Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        ul.topMargin = Ui.dp(this, 20);   // mirrors the Home arrow's distance from the bottom edge
+        ((ViewGroup) findViewById(android.R.id.content)).addView(upArrow(), ul);
         editBtn = headerButton(getString(R.string.edit_home), new View.OnClickListener() {
             @Override public void onClick(View v) {
                 startActivity(new Intent(AppsActivity.this, PickerActivity.class));
