@@ -126,6 +126,14 @@ public class HomeActivity extends Activity {
                 dimCells();
             }
         });
+        status.setOnKeyListener(new View.OnKeyListener() {
+            @Override public boolean onKey(View v, int code, KeyEvent e) {
+                int toward = Prefs.statusPos(HomeActivity.this) == 1 ? KeyEvent.KEYCODE_DPAD_UP : KeyEvent.KEYCODE_DPAD_DOWN;
+                if (code != toward || cells.isEmpty() || content.getVisibility() == View.VISIBLE) return false;
+                if (e.getAction() == KeyEvent.ACTION_DOWN) restoreFocus();   // back to the app you were on
+                return true;
+            }
+        });
         top.addView(status, new LinearLayout.LayoutParams(-2, -2));
         topBar = top;
         main.addView(top, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP));
@@ -233,9 +241,9 @@ public class HomeActivity extends Activity {
     private View arrowButton() {
         final FrameLayout b = new FrameLayout(this);
         final IconView ic = new IconView(this, IconView.DOWN);
-        ic.setColor(Ui.TEXT_DIM);
-        b.addView(ic, new FrameLayout.LayoutParams(Ui.dp(this, 24), Ui.dp(this, 24), Gravity.CENTER));
-        b.setBackground(Ui.round(0x14FFFFFF, Ui.dp(this, 17)));
+        ic.setColor(0x99C9CCD4);
+        b.addView(ic, new FrameLayout.LayoutParams(Ui.dp(this, 20), Ui.dp(this, 20), Gravity.CENTER));
+        b.setBackground(Ui.round(0x0CFFFFFF, Ui.dp(this, 13)));
         b.setFocusable(true);
         b.setClickable(true);
         b.setContentDescription(getString(R.string.all_apps));
@@ -255,8 +263,8 @@ public class HomeActivity extends Activity {
         });
         b.setOnFocusChangeListener(new View.OnFocusChangeListener() {
             @Override public void onFocusChange(View v, boolean f) {
-                b.setBackground(Ui.round(f ? 0xE6E8E8EC : 0x14FFFFFF, Ui.dp(HomeActivity.this, 17)));
-                ic.setColor(f ? 0xFF0B0B10 : Ui.TEXT_DIM);
+                b.setBackground(Ui.round(f ? 0xE6E8E8EC : 0x0CFFFFFF, Ui.dp(HomeActivity.this, 13)));
+                ic.setColor(f ? 0xFF0B0B10 : 0x99C9CCD4);
                 if (f) glow.fadeOut();
                 dimCells();
             }
@@ -288,14 +296,14 @@ public class HomeActivity extends Activity {
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) centreBox.getLayoutParams();
         lp.gravity = ap == 1 ? (Gravity.TOP | Gravity.CENTER_HORIZONTAL) : ap == 2 ? (Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL) : Gravity.CENTER;
         lp.topMargin = ap == 1 ? (sTop ? barH + Ui.dp(this, 16) : Ui.dp(this, 40)) : ap == 0 ? Ui.dp(this, 24) : 0;
-        lp.bottomMargin = ap == 2 ? (sBottom ? barH : 0) + Ui.dp(this, 40 + 34 + 12) : 0;   // above the arrow
+        lp.bottomMargin = ap == 2 ? (sBottom ? barH : 0) + Ui.dp(this, 40 + 26 + 12) : 0;   // above the arrow
         centreBox.setLayoutParams(lp);
 
         // "All apps": a pill at the bottom when the apps are centred, an arrow right under them otherwise
         // "All apps" is always a small arrow at the bottom of the screen
-        if (allAppsArrow.getParent() == null) bottomBar.addView(allAppsArrow, new LinearLayout.LayoutParams(Ui.dp(this, 64), Ui.dp(this, 34)));
+        if (allAppsArrow.getParent() == null) bottomBar.addView(allAppsArrow, new LinearLayout.LayoutParams(Ui.dp(this, 52), Ui.dp(this, 26)));
         FrameLayout.LayoutParams bl = (FrameLayout.LayoutParams) bottomBar.getLayoutParams();
-        bl.bottomMargin = Ui.dp(this, 40) + (sBottom ? barH : 0);
+        bl.bottomMargin = Ui.dp(this, 40);   // same spot whichever edge the status bar is on
         bottomBar.setLayoutParams(bl);
         // move-mode controls: at the bottom, or above the row when the row is down there
         FrameLayout.LayoutParams ml = (FrameLayout.LayoutParams) moveBox.getLayoutParams();
@@ -376,6 +384,14 @@ public class HomeActivity extends Activity {
                         if (code == KeyEvent.KEYCODE_DPAD_RIGHT) { moveBy(1); return true; }
                         if (code == KeyEvent.KEYCODE_DPAD_UP) {          // up = what this app has to continue
                             if (contentAvailable) showContent(pkg);
+                            return true;
+                        }
+                    }
+                    if (movingCell == null && (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT)) {
+                        boolean left = code == KeyEvent.KEYCODE_DPAD_LEFT;
+                        int at = cells.indexOf(v.getParent());
+                        if (left ? at == 0 : at == cells.size() - 1) {   // nothing further: stay and nudge
+                            if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) nudge(v, left ? -1 : 1);
                             return true;
                         }
                     }
@@ -504,8 +520,23 @@ public class HomeActivity extends Activity {
         View focused = null;
         for (View c : cells) if (c.hasFocus()) focused = c;
         if (movingCell != null) focused = movingCell;
-        float other = movingCell != null ? 0.45f : 0.7f;
-        for (View c : cells) c.animate().alpha(focused == null ? 0.85f : (c == focused ? 1f : other)).setDuration(170).start();
+        float other = movingCell != null ? 0.4f : 0.25f;   // black overlay on unfocused cards, never see-through
+        for (View c : cells) {
+            Object t = ((ViewGroup) c).getChildAt(0).getTag();
+            if (t instanceof FocusRing) ((FocusRing) t).dimTo(focused == null ? 0.12f : (c == focused ? 0f : other));
+        }
+    }
+
+    /** Small sideways bump (a few dp and back) to show there is nothing more in that direction. */
+    private void nudge(final View card, int dir) {
+        final float d = Ui.dp(this, 10) * dir;
+        card.animate().cancel();
+        card.animate().translationX(d).setDuration(70).setInterpolator(new DecelerateInterpolator())
+                .withEndAction(new Runnable() {
+                    @Override public void run() {
+                        card.animate().translationX(0).setDuration(140).setInterpolator(new android.view.animation.OvershootInterpolator(2f)).start();
+                    }
+                }).start();
     }
 
     private void restoreFocus() {
@@ -856,10 +887,30 @@ public class HomeActivity extends Activity {
     private void refreshClock() {
         Date now = new Date();
         boolean h12 = !DateFormat.is24HourFormat(this);
-        clock.setText(DateFormat.format(h12 ? "h:mm a" : "HH:mm", now));
+        String ct = DateFormat.format(h12 ? "h:mm a" : "HH:mm", now).toString();
+        if (!ct.contentEquals(clock.getText())) {
+            pinClockSize(h12);
+            clock.setText(ct);
+        }
         Locale l = getResources().getConfiguration().getLocales().get(0);
         String d = new java.text.SimpleDateFormat(DateFormat.getBestDateTimePattern(l, "EEEEdMMMM"), l).format(now);
-        date.setText(d.isEmpty() ? d : Character.toUpperCase(d.charAt(0)) + d.substring(1));
+        setTextIfChanged(date, d.isEmpty() ? d : Character.toUpperCase(d.charAt(0)) + d.substring(1));
+    }
+
+    /** Fixed size for the clock: a changing minute must not trigger a new layout pass of the whole screen. */
+    private void pinClockSize(boolean h12) {
+        if (clock.getVisibility() != View.VISIBLE || clock.getMeasuredHeight() == 0) return;
+        int w = (int) Math.ceil(clock.getPaint().measureText(h12 ? "00:00 PM" : "00:00")) + clock.getPaddingLeft() + clock.getPaddingRight();
+        ViewGroup.LayoutParams lp = clock.getLayoutParams();
+        if (lp.width == w && lp.height == clock.getMeasuredHeight()) return;
+        lp.width = w;
+        lp.height = clock.getMeasuredHeight();
+        clock.setLayoutParams(lp);
+    }
+
+    /** setText always asks for a new layout pass; skip it when the text is the same. */
+    private static void setTextIfChanged(TextView t, String s) {
+        if (!s.contentEquals(t.getText())) t.setText(s);
     }
 
     private void refreshStatus() {
