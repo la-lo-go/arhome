@@ -123,4 +123,5 @@
     <string name="batt_warn_sub">At 15% and at 5%</string>
     <string name="episode_code_str">S%1$s · E%2$s</string>
     <string name="episode_only">Episode %1$s</string>
+    <string name="move_hint_content">▲ continue watching  ·  ◀ ▶ to move  ·  OK to finish</string>
 </resources>

@@ -94,7 +94,7 @@ public class HomeActivity extends Activity {
         top.setOrientation(LinearLayout.HORIZONTAL);
         top.setGravity(Gravity.CENTER_VERTICAL);
         top.setPadding(side, Ui.dp(this, 36), side - Ui.dp(this, 6), 0);
-        LinearLayout timeBox = new LinearLayout(this);
+        timeBox = new LinearLayout(this);
         timeBox.setOrientation(LinearLayout.VERTICAL);
         clock = Ui.text(this, "", 40, Ui.TEXT, true);
         clock.setIncludeFontPadding(false);
@@ -156,6 +156,13 @@ public class HomeActivity extends Activity {
         FrameLayout.LayoutParams cl = new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER);
         cl.topMargin = Ui.dp(this, 24);
         main.addView(centre, cl);
+
+        // "Continue watching" row: opened with UP while holding an app; sits above the app row
+        content = new ContentRow(this, new ContentRow.Host() {
+            @Override public void onClosed() { hideContent(); }
+        });
+        content.setVisibility(View.GONE);
+        main.addView(content, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP));
 
         // bottom: all apps
         LinearLayout bottom = bottomBar = new LinearLayout(this);
@@ -267,7 +274,10 @@ public class HomeActivity extends Activity {
                     if (movingCell != null && movingCell == v.getParent() && e.getAction() == KeyEvent.ACTION_DOWN) {
                         if (code == KeyEvent.KEYCODE_DPAD_LEFT) { moveBy(-1); return true; }
                         if (code == KeyEvent.KEYCODE_DPAD_RIGHT) { moveBy(1); return true; }
-                        if (code == KeyEvent.KEYCODE_DPAD_UP) return true; // stay in the row while moving
+                        if (code == KeyEvent.KEYCODE_DPAD_UP) {          // up = what this app has to continue
+                            if (contentAvailable) showContent(pkg);
+                            return true;
+                        }
                     }
                     return false;
                 }
@@ -411,11 +421,9 @@ public class HomeActivity extends Activity {
         final View card = ((ViewGroup) cell).getChildAt(0);
         final String pkg = (String) cell.getTag();
         moveActions.removeAllViews();
-        if (TvContent.has(this, pkg)) {   // the app publishes Watch next / channels for the TV home
-            moveActions.addView(chip(getString(R.string.continue_watching), card, new Runnable() {
-                @Override public void run() { exitMove(); panelFromCard = true; panel.openContent(pkg); }
-            }));
-        }
+        contentAvailable = TvContent.has(this, pkg);   // the app publishes Watch next / channels
+        arrows.upLabel = getString(R.string.continue_watching);
+        moveHint.setText(contentAvailable ? R.string.move_hint_content : R.string.move_hint);
         moveActions.addView(chip(getString(R.string.remove_short), card, new Runnable() {
             @Override public void run() {
                 List<String> pins = Prefs.pins(HomeActivity.this);
@@ -502,7 +510,7 @@ public class HomeActivity extends Activity {
                 arrows.getLocationInWindow(b);
                 int idx = cells.indexOf(movingCell);
                 arrows.show(a[0] - b[0], a[1] - b[1], card.getWidth() * card.getScaleX(), card.getHeight() * card.getScaleY(),
-                        idx > 0, idx < cells.size() - 1);
+                        idx > 0, idx < cells.size() - 1, contentAvailable);
             }
         };
         h.postDelayed(arrowsJob, 180);
@@ -537,7 +545,15 @@ public class HomeActivity extends Activity {
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Path path = new Path();
         private float x, y, w, h;
-        private boolean left, right, visible;
+        private boolean left, right, up, visible;
+        String upLabel = "";
+        private final Paint tp = new Paint(Paint.ANTI_ALIAS_FLAG), bg = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.RectF pill = new android.graphics.RectF();
+        {
+            tp.setColor(Ui.TEXT);
+            tp.setTextAlign(Paint.Align.CENTER);
+            tp.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
+        }
 
         ArrowsView(Context c) {
             super(c);
@@ -547,8 +563,8 @@ public class HomeActivity extends Activity {
             p.setColor(Ui.TEXT);
         }
 
-        void show(float x, float y, float w, float h, boolean left, boolean right) {
-            this.x = x; this.y = y; this.w = w; this.h = h; this.left = left; this.right = right;
+        void show(float x, float y, float w, float h, boolean left, boolean right, boolean up) {
+            this.x = x; this.y = y; this.w = w; this.h = h; this.left = left; this.right = right; this.up = up;
             visible = true;
             invalidate();
         }
@@ -569,6 +585,17 @@ public class HomeActivity extends Activity {
                 path.moveTo(x + w + off, cy - s); path.lineTo(x + w + off + s, cy); path.lineTo(x + w + off, cy + s);
                 c.drawPath(path, p);
             }
+            if (up) {
+                // a label, not an arrow: arrows here mean "move"; this says what UP opens
+                float d2 = getResources().getDisplayMetrics().density;
+                tp.setTextSize(12.5f * d2);
+                float tw = tp.measureText(upLabel), ph = 26 * d2, pw = tw + 24 * d2, cx = x + w / 2, bottom = y - 12 * d2;
+                pill.set(cx - pw / 2, bottom - ph, cx + pw / 2, bottom);
+                bg.setColor(0x33FFFFFF);
+                c.drawRoundRect(pill, ph / 2, ph / 2, bg);
+                Paint.FontMetrics fm = tp.getFontMetrics();
+                c.drawText(upLabel, cx, pill.centerY() - (fm.ascent + fm.descent) / 2, tp);
+            }
         }
     }
 
@@ -588,15 +615,52 @@ public class HomeActivity extends Activity {
 
     void openPanelForPage() { openPanel(); }
 
-    private boolean panelFromCard;
+    /** Shows the app's Watch next / channel programmes above the app row. */
+    private void showContent(String pkg) {
+        final View source = movingCell;
+        exitMove();
+        if (!content.show(pkg)) return;
+        lastFocusedPkg = pkg;
+        content.setVisibility(View.VISIBLE);
+        content.setAlpha(0f);
+        timeBox.animate().alpha(0f).setDuration(150).start();          // room for the row on small screens
+        scroller.animate().alpha(0.35f).setDuration(150).start();
+        scroller.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+        content.post(new Runnable() {
+            @Override public void run() {
+                // bottom of the row 24 dp above the app cards
+                int[] a = new int[2], m = new int[2];
+                View ref = source != null ? source : scroller;
+                ref.getLocationInWindow(a);
+                main.getLocationInWindow(m);
+                float y = a[1] - m[1] - content.getHeight() - Ui.dp(HomeActivity.this, 24);
+                content.setTranslationY(Math.max(Ui.dp(HomeActivity.this, 24), y));
+                content.animate().alpha(1f).setDuration(170).start();
+                content.focusFirst();
+            }
+        });
+    }
+
+    private void hideContent() {
+        if (content.getVisibility() != View.VISIBLE) return;
+        content.setVisibility(View.GONE);
+        content.clear();
+        timeBox.animate().alpha(1f).setDuration(150).start();
+        scroller.animate().alpha(1f).setDuration(150).start();
+        scroller.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
+        restoreFocus();
+    }
+
+    private LinearLayout timeBox;
+    private ContentRow content;
+    private boolean contentAvailable;
 
     void onPanelClosed() {
         scrim.animate().alpha(0f).setDuration(180).withEndAction(new Runnable() {
             @Override public void run() { scrim.setVisibility(View.GONE); }
         }).start();
         main.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
-        if (panelFromCard) { panelFromCard = false; restoreFocus(); }   // back to the app it was opened from
-        else status.requestFocus();
+        status.requestFocus();
     }
 
     void onLabelsChanged() { buildCards(true); }
@@ -751,6 +815,7 @@ public class HomeActivity extends Activity {
         super.onPause();
         exitMove();
         panel.cancelMove();       // a rebuild in onResume must not come back half-moved
+        hideContent();
         panel.stopMedia();        // no 1 s progress ticks while another app is in front
         h.removeCallbacks(poll);
         try { unregisterReceiver(tick); } catch (Exception ignored) {}
@@ -760,6 +825,7 @@ public class HomeActivity extends Activity {
     }
 
     @Override public void onBackPressed() {
+        if (content.getVisibility() == View.VISIBLE) { hideContent(); return; }
         if (movingCell != null) { exitMove(); return; }
         if (panel.isOpen() && !panel.back()) panel.close();
         // home screen: nothing to go back to

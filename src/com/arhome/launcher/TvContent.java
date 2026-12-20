@@ -25,11 +25,12 @@ final class TvContent {
     private static final Uri CHANNELS = Uri.parse("content://android.media.tv/channel");
     private static final int PER_CHANNEL = 12;
     private static final String[] COLS = {"package_name", "channel_id", "title", "episode_title", "season_display_number",
-            "episode_display_number", "last_playback_position_millis", "duration_millis", "intent_uri"};
+            "episode_display_number", "last_playback_position_millis", "duration_millis", "intent_uri", "poster_art_uri", "thumbnail_uri", "poster_art_aspect_ratio"};
 
     static final class Entry {
-        String title, subtitle;
+        String title, subtitle, image;
         long positionMs, durationMs;
+        boolean portrait;       // poster is 2:3 / 3:4
         Intent intent;
     }
 
@@ -121,6 +122,10 @@ final class TvContent {
         }
         if (epTitle != null && !epTitle.equals(title)) { if (sub.length() > 0) sub.append(" · "); sub.append(epTitle); }
         e.subtitle = sub.length() == 0 ? null : sub.toString();
+        e.image = str(cur, "poster_art_uri");
+        if (e.image == null) e.image = str(cur, "thumbnail_uri");
+        long ar = lng(cur, "poster_art_aspect_ratio");   // TvContractCompat: 0=16:9 1=3:2 2=4:3 3=1:1 4=2:3 5=MOVIE_POSTER
+        e.portrait = ar == 4 || ar == 5;
         e.positionMs = lng(cur, "last_playback_position_millis");
         e.durationMs = lng(cur, "duration_millis");
         return e;

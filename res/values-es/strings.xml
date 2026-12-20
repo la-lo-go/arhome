@@ -122,4 +122,5 @@
     <string name="batt_warn_sub">Al 15 % y al 5 %</string>
     <string name="episode_code_str">T%1$s · E%2$s</string>
     <string name="episode_only">Episodio %1$s</string>
+    <string name="move_hint_content">▲ seguir viendo  ·  ◀ ▶ para mover  ·  OK para terminar</string>
 </resources>

@@ -22,8 +22,9 @@ A minimal, ad-free home screen for **Google TV**, designed for **AR glasses** �
   - Below, plain rows: quiet mode (glasses), low battery warnings (on/off), app names, edit Home apps,
     **accent colour** (a row of swatches, cyan by default), **use Google TV Home** (hands HOME back to the stock
     launcher; open AR Home from the apps row to switch back), turn off now and system settings.
-- **Continue watching**: hold OK on an app on Home → *Continue watching* lists its "Watch next" entries and channels,
-  read from Android's TvProvider like other launchers do (no account needed). Apps that only publish through Google's
+- **Continue watching**: hold OK on an app on Home; if it publishes anything, a "Continue watching" label appears
+  above it and UP opens a row of artwork cards (its "Watch next" entries with episode and progress, then its channels),
+  read from Android's TvProvider like other launchers do (no account needed). Artwork is cached on disk. Apps that only publish through Google's
   Engage SDK (Plex) can't be read: Engage data is limited to Google-signed apps.
 - **Audio route at a glance**: a Bluetooth or headphones icon appears next to Wi-Fi when sound goes there (nothing when it plays on the glasses/TV).
 - **Low battery warning** over any app at 15 % and 5 % (once each, reset when charging; can be switched off). Shown by the accessibility service, so it needs no overlay permission.
@@ -80,8 +81,9 @@ Pantalla de inicio minimalista y sin anuncios para **Google TV**, pensada para *
   - Debajo, filas: modo silencioso (gafas), avisos de batería baja (sí/no), nombres de apps, editar apps,
     **color de acento** (fila de colores, cian por defecto), **usar el inicio de Google TV** (para volver, abre AR Home desde
     la fila de apps), apagar ahora y ajustes del sistema.
-- **Seguir viendo**: mantén OK sobre una app del inicio → *Seguir viendo* muestra su fila "Ver a continuación" y sus canales,
-  leídos del TvProvider de Android como hacen otros launchers (sin cuentas). Las apps que solo publican con Engage SDK de
+- **Seguir viendo**: mantén OK sobre una app del inicio; si publica algo, aparece la etiqueta "Seguir viendo" encima y con
+  ARRIBA se abre una fila de carátulas (su "Ver a continuación" con capítulo y progreso, y después sus canales), leídas del
+  TvProvider de Android como hacen otros launchers (sin cuentas). Las carátulas se guardan en caché. Las apps que solo publican con Engage SDK de
   Google (Plex) no se pueden leer: esos datos solo están disponibles para apps firmadas por Google.
 - **Salida de audio de un vistazo**: junto al Wi-Fi aparece un icono de Bluetooth o de auriculares cuando el sonido va por ahí (nada si suena en las gafas/tele).
 - **Aviso de batería baja** encima de cualquier app al 15 % y al 5 % (una vez cada uno; se reinicia al cargar; se puede desactivar).

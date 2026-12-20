@@ -247,7 +247,7 @@ public class QuickPanel extends FrameLayout {
     private String movingKey;
     private boolean swallowUp;
     private boolean animateMove;
-    private static final float MOVE_SCALE = 1.08f;
+    private static final float MOVE_SCALE = 1.05f;
 
     /** A Google-TV-style tile: icon, title and state. Press = open it; hold OK = move it. */
     private View tile(final String key, int icon, String title, String sub, final boolean active, final Runnable click) {
@@ -353,18 +353,60 @@ public class QuickPanel extends FrameLayout {
         List<String> shown = new java.util.ArrayList<>();
         for (String k : all) if (findKey(k) != null) shown.add(k);
         int i = shown.indexOf(key), j = i + d;
-        if (i < 0 || j < 0 || j >= shown.size()) return;
-        if (Math.abs(d) == 1 && i / 3 != j / 3) return;      // left/right stay in the row
-        int ai = all.indexOf(key), aj = all.indexOf(shown.get(j));
-        all.set(ai, shown.get(j));
+        if (i < 0 || j < 0 || j >= shown.size() || (Math.abs(d) == 1 && i / 3 != j / 3)) {
+            bump(findKey(key), d);                           // can't go there: a small nudge says so
+            return;
+        }
+        final String other = shown.get(j);
+        final int[] from = loc(findKey(key)), fromOther = loc(findKey(other));
+        int ai = all.indexOf(key), aj = all.indexOf(other);
+        all.set(ai, other);
         all.set(aj, key);
         Prefs.setTileOrder(c, all);
-        rebuildKeepFocus(key);
+        arrows.hide();
+        rebuildKeepFocus(key, false);
+        // slide both tiles from where they were, so the swap can be followed
+        final String k = key;
+        list.post(new Runnable() {
+            @Override public void run() {
+                slideFrom(findKey(k), from);
+                slideFrom(findKey(other), fromOther);
+                updateArrows(190);
+            }
+        });
+    }
+
+    private static int[] loc(View v) {
+        int[] a = new int[2];
+        if (v != null) v.getLocationInWindow(a);
+        return a;
+    }
+
+    private static void slideFrom(View v, int[] from) {
+        if (v == null) return;
+        int[] now = loc(v);
+        v.setTranslationX(from[0] - now[0]);
+        v.setTranslationY(from[1] - now[1]);
+        v.animate().translationX(0).translationY(0).setDuration(170)
+                .setInterpolator(new DecelerateInterpolator()).start();
+    }
+
+    private void bump(View v, int d) {
+        if (v == null) return;
+        float px = Ui.dp(getContext(), 6);
+        boolean horizontal = Math.abs(d) == 1;
+        float dx = horizontal ? Math.signum(d) * px : 0, dy = horizontal ? 0 : Math.signum(d) * px;
+        v.animate().cancel();
+        v.animate().translationX(dx).translationY(dy).setDuration(70).start();
+        final View t = v;
+        t.postDelayed(new Runnable() {
+            @Override public void run() { t.animate().translationX(0).translationY(0).setDuration(110).start(); }
+        }, 70);
     }
 
     private void grid(List<View> tiles, int cols) {
         Context c = getContext();
-        int gap = Ui.dp(c, 12);
+        int gap = Ui.dp(c, 16);
         for (int i = 0; i < tiles.size(); i += cols) {
             LinearLayout r = new LinearLayout(c);
             r.setOrientation(LinearLayout.HORIZONTAL);
@@ -381,12 +423,14 @@ public class QuickPanel extends FrameLayout {
         }
     }
 
-    private void rebuildKeepFocus(String key) {
+    private void rebuildKeepFocus(String key) { rebuildKeepFocus(key, true); }
+
+    private void rebuildKeepFocus(String key, boolean arrowsNow) {
         boolean anim = animateMove;           // build() consumes the flag
         build();
         View v = findKey(key);
         if (v != null) v.requestFocus();
-        if (movingKey != null) updateArrows(anim ? 200 : 0);
+        if (movingKey != null && arrowsNow) updateArrows(anim ? 200 : 0);
     }
 
     /** Leaves move mode without rebuilding (activity paused, panel closing). */
@@ -447,7 +491,7 @@ public class QuickPanel extends FrameLayout {
 
         @Override protected void onDraw(Canvas c) {
             if (!visible) return;
-            float d = getResources().getDisplayMetrics().density, s = 7 * d, k = 5 * d, off = 3 * d;
+            float d = getResources().getDisplayMetrics().density, s = 7 * d, k = 5 * d, off = 5 * d;
             float cx = x + w / 2, cy = y + h / 2;
             p.setStrokeWidth(3 * d);
             if (left) {
@@ -1189,39 +1233,6 @@ public class QuickPanel extends FrameLayout {
             r.set(0, 0, Math.max(h, w * f), h);
             c.drawRoundRect(r, h / 2, h / 2, p);
         }
-    }
-
-    // ---------- app content (Watch next + channels from TvProvider) ----------
-
-    /** Opened from Home: hold an app → "Continue watching". */
-    void openContent(String pkg) {
-        boolean fromHome = !open;
-        if (!open) host.openPanelForPage();
-        contentPage(pkg, fromHome);
-    }
-
-    private void contentPage(final String pkg, boolean fromHome) {
-        final Context c = getContext();
-        openPage(Ui.label(c, pkg), fromHome ? new Runnable() { @Override public void run() { close(); } } : null);
-        View first = null;
-        List<TvContent.Section> secs = TvContent.forPackage(c, pkg);
-        if (secs.isEmpty()) hint(c.getString(R.string.cw_empty), Ui.TEXT_DIM);
-        for (TvContent.Section sec : secs) {
-            section(sec.name == null ? c.getString(R.string.continue_watching) : sec.name);
-            for (final TvContent.Entry e : sec.entries) {
-                String sub = e.subtitle == null ? "" : e.subtitle;
-                long left = e.durationMs - e.positionMs;
-                if (e.positionMs > 0 && e.durationMs > 0 && left > 60_000) {
-                    String l = c.getString(R.string.cw_left, HomeActivity.duration(c, (int) (left / 60_000)));
-                    sub = sub.isEmpty() ? l : sub + "  ·  " + l;
-                }
-                View r = action(IconView.PLAY, e.title, sub.isEmpty() ? null : sub, new Runnable() {
-                    @Override public void run() { close(); TvContent.open(c, e); }
-                });
-                if (first == null) first = r;
-            }
-        }
-        if (first != null) first.requestFocus(); else list.getChildAt(0).requestFocus();
     }
 
     private TextView hintView(String s, int color) {
