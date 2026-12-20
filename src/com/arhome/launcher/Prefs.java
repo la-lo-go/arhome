@@ -37,6 +37,11 @@ final class Prefs {
         setPins(c, new ArrayList<>(Arrays.asList(csv.split(","))));
     }
 
+    /** Lowest low-battery level already warned about (0 = none since the last charge). */
+    static int lowBatteryWarned(Context c) { return sp(c).getInt("low_batt_warned", 0); }
+
+    static void setLowBatteryWarned(Context c, int v) { sp(c).edit().putInt("low_batt_warned", v).apply(); }
+
     static int accent(Context c) { return sp(c).getInt("accent", Ui.DEFAULT_ACCENT); }
 
     static void setAccent(Context c, int i) { sp(c).edit().putInt("accent", i).apply(); }

@@ -34,6 +34,7 @@ public class StatusView extends View {
     }
 
     void set(int wifi, boolean eth, int batt, boolean chg) {
+        if (batt != battery) requestLayout();
         wifiLevel = wifi; ethernet = eth; battery = batt; charging = chg;
         StringBuilder cd = new StringBuilder(getContext().getString(R.string.quick_settings));
         if (batt >= 0) cd.append(", ").append(batt).append('%');
@@ -47,13 +48,25 @@ public class StatusView extends View {
         invalidate();
     }
 
+    static final int CHARGING_GREEN = 0xFF4ADE80;
+
+    // layout (dp): pad, battery 27, 6, "54%", 16, wifi 26, 16, gear 20, pad
+    private static final float PAD = 16, BATT = 27, GAP_TXT = 6, GAP = 16, WIFI = 26, GEAR = 20;
+    private float lastTextW = -1;
+
+    private String battText() { return battery < 0 ? "--" : battery + "%"; }
+
+    private float contentWidth() {
+        return (PAD + BATT + GAP_TXT + GAP + WIFI + GAP + GEAR + PAD) * d + tp.measureText(battText());
+    }
+
     @Override protected void onMeasure(int w, int h) {
-        float tw = tp.measureText("100%");
-        int width = (int) (18 * d + 26 * d + 20 * d + 34 * d + 8 * d + tw + 18 * d + 22 * d + 18 * d);
-        setMeasuredDimension(width, (int) (46 * d));
+        lastTextW = tp.measureText(battText());
+        setMeasuredDimension((int) Math.ceil(contentWidth()), (int) (46 * d));
     }
 
     @Override protected void onDraw(Canvas c) {
+        if (tp.measureText(battText()) != lastTextW) { requestLayout(); }
         float H = getHeight(), W = getWidth();
         boolean f = isFocused();
         if (f) {
@@ -67,17 +80,19 @@ public class StatusView extends View {
             c.drawRoundRect(r, H / 2, H / 2, p);
         }
         int fg = f ? Ui.TEXT : 0xFFC9CCD4;
-        float x = 18 * d, cy = H / 2;
-        drawWifi(c, x, cy, fg);
-        x += 26 * d + 20 * d;
+        float cy = H / 2;
+        // right-align the content so a changing width never leaves uneven gaps
+        float x = W - contentWidth() + PAD * d;
         drawBattery(c, x, cy, fg);
-        x += 34 * d + 8 * d;
+        x += (BATT + GAP_TXT) * d;
         Paint.FontMetrics fm = tp.getFontMetrics();
         tp.setColor(battColor(fg));
-        String bt = battery < 0 ? "--" : battery + "%";
+        String bt = battText();
         c.drawText(bt, x, cy - (fm.ascent + fm.descent) / 2, tp);
-        x += tp.measureText("100%") + 18 * d;
-        drawGear(c, x + 11 * d, cy, fg);
+        x += tp.measureText(bt) + GAP * d;
+        drawWifi(c, x, cy, fg);
+        x += (WIFI + GAP) * d;
+        drawGear(c, x + GEAR * d / 2, cy, fg);
         if (charging) postInvalidateDelayed(60);
     }
 
@@ -136,7 +151,7 @@ public class StatusView extends View {
     }
 
     private int battColor(int normal) {
-        if (charging) return Ui.ACCENT;
+        if (charging) return CHARGING_GREEN;
         if (battery < 0) return normal;
         if (battery <= 15) return 0xFFFF5A5A;
         if (battery <= 30) return 0xFFFFC145;
@@ -144,7 +159,7 @@ public class StatusView extends View {
     }
 
     private void drawBattery(Canvas c, float x, float cy, int col) {
-        float bw = 30 * d, bh = 16 * d, rad = 4 * d, top = cy - bh / 2;
+        float bw = 24 * d, bh = 13 * d, rad = 3.5f * d, top = cy - bh / 2;
         p.setStyle(Paint.Style.STROKE);
         p.setStrokeWidth(1.8f * d);
         p.setColor((col & 0x00FFFFFF) | 0xB3000000);
@@ -154,7 +169,7 @@ public class StatusView extends View {
         r.set(x + bw + 1.2f * d, cy - 3.5f * d, x + bw + 3.6f * d, cy + 3.5f * d);
         c.drawRoundRect(r, 1.2f * d, 1.2f * d, p);
         int lvl = battery < 0 ? 0 : battery;
-        float inset = 2.8f * d, fw = (bw - 2 * inset) * lvl / 100f;
+        float inset = 2.4f * d, fw = (bw - 2 * inset) * lvl / 100f;
         if (charging) {
             pulse = (pulse + 0.01f) % 1f;
             float a = 0.6f + 0.4f * (float) Math.abs(Math.sin(pulse * Math.PI));

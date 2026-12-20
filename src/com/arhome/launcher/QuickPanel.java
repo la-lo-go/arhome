@@ -58,24 +58,7 @@ public class QuickPanel extends FrameLayout {
         setBackground(bg);
         setElevation(Ui.dp(a, 24));
         setClipToOutline(true);
-        sv = new ScrollView(a) {
-            // keep a margin around the focused row, so the last row isn't stuck to the edge
-            // (and one more DOWN press never scrolls a leftover strip into view)
-            @Override protected int computeScrollDeltaToGetChildRectOnScreen(android.graphics.Rect r) {
-                int m = Ui.dp(getContext(), 28);
-                android.graphics.Rect e = new android.graphics.Rect(r);
-                e.top = Math.max(0, e.top - m);
-                e.bottom = Math.min(getChildAt(0).getHeight(), e.bottom + m);
-                int delta = super.computeScrollDeltaToGetChildRectOnScreen(e);
-                // if only a sliver would be left before an end, go all the way now, so the last
-                // (or first) row never causes a small extra shift
-                int y = getScrollY() + delta, max = Math.max(0, getChildAt(0).getHeight() - getHeight());
-                int snap = Ui.dp(getContext(), 40);
-                if (delta > 0 && max - y < snap) delta = max - getScrollY();
-                if (delta < 0 && y < snap) delta = -getScrollY();
-                return delta;
-            }
-        };
+        sv = new SnapScrollView(a, 28, 40);
         sv.setVerticalScrollBarEnabled(false);
         // ScrollView keeps the focused row this far from the edges, and fades rows passing under them
         sv.setVerticalFadingEdgeEnabled(true);

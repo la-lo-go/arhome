@@ -46,7 +46,7 @@ abstract class GridActivity extends Activity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         getWindow().setBackgroundDrawable(new ColorDrawable(Color.BLACK));
-        ScrollView sv = new ScrollView(this);
+        ScrollView sv = new SnapScrollView(this, 48, 160);
         sv.setBackgroundColor(Color.BLACK);
         sv.setClipChildren(false);
         sv.setVerticalScrollBarEnabled(false);
@@ -111,9 +111,9 @@ abstract class GridActivity extends Activity {
             c.badge.setVisibility(View.GONE);
             c.badge.setElevation(Ui.dp(this, 30));
             // sits inside the card corner so it scales with the card instead of floating off it
-            FrameLayout.LayoutParams bl = new FrameLayout.LayoutParams(Ui.dp(this, 26), Ui.dp(this, 26), Gravity.TOP | Gravity.END);
-            bl.topMargin = Ui.dp(this, 8);
-            bl.rightMargin = Ui.dp(this, 8);
+            FrameLayout.LayoutParams bl = new FrameLayout.LayoutParams(Ui.dp(this, 22), Ui.dp(this, 22), Gravity.TOP | Gravity.END);
+            bl.topMargin = Ui.dp(this, 7);
+            bl.rightMargin = Ui.dp(this, 7);
             wrap.addView(c.badge, bl);
             cellView.addView(wrap, new LinearLayout.LayoutParams(w, h));
             c.label = Ui.text(this, ri.loadLabel(pm), 13, Ui.TEXT_DIM, true);

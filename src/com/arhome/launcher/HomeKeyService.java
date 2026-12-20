@@ -13,6 +13,13 @@ import android.view.accessibility.AccessibilityEvent;
  */
 public class HomeKeyService extends AccessibilityService {
     private long lastLaunch;
+    private LowBattery lowBattery;
+    private static HomeKeyService instance;
+
+    /** Testing only: show the low battery warning now. */
+    static void demoLowBattery(int pct) {
+        if (instance != null && instance.lowBattery != null) instance.lowBattery.demo(pct);
+    }
 
     private void goHome() {
         long now = SystemClock.uptimeMillis();
@@ -41,6 +48,8 @@ public class HomeKeyService extends AccessibilityService {
 
     @Override protected void onServiceConnected() {
         super.onServiceConnected();
+        instance = this;
+        if (lowBattery == null) { lowBattery = new LowBattery(this); lowBattery.start(); }
         if (!Prefs.stockMode(this)) goHome(); // at boot the stock launcher comes up first
     }
 
@@ -52,6 +61,12 @@ public class HomeKeyService extends AccessibilityService {
         try { c.startActivity(i); } catch (Exception e) {
             Prefs.setStockMode(c, false);
         }
+    }
+
+    @Override public void onDestroy() {
+        if (lowBattery != null) lowBattery.stop();
+        instance = null;
+        super.onDestroy();
     }
 
     @Override public void onInterrupt() {}

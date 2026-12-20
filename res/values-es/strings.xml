@@ -109,4 +109,5 @@
     <string name="accent_amber">Ámbar</string>
     <string name="accent_green">Verde</string>
     <string name="accent_white">Blanco</string>
+    <string name="low_batt_title">Batería al %1$d %%</string>
 </resources>

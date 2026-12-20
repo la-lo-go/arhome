@@ -198,19 +198,25 @@ final class Ui {
                 android.graphics.Rect b = getBounds();
                 float cx = b.exactCenterX(), cy = b.exactCenterY(), rad = Math.min(b.width(), b.height()) / 2f;
                 float u = rad / 12f;
+                // soft shadow instead of a hard dark outline, accent disc, dark glyph
                 p.setStyle(Paint.Style.FILL);
-                p.setColor(0xFF0B0B10);
-                cv.drawCircle(cx, cy, rad, p);
-                p.setColor(TEXT);
-                cv.drawCircle(cx, cy, rad - 2.2f * u, p);
+                p.setColor(0x59000000);
+                cv.drawCircle(cx, cy + 1.2f * u, rad - 0.4f * u, p);
+                p.setColor(ACCENT);
+                cv.drawCircle(cx, cy, rad - 1.6f * u, p);
+                p.setStyle(Paint.Style.STROKE);       // keeps a light accent readable on white banners
+                p.setStrokeWidth(0.8f * u);
+                p.setColor(0x33000000);
+                cv.drawCircle(cx, cy, rad - 1.6f * u, p);
+                p.setStyle(Paint.Style.FILL);
                 p.setColor(0xFF0B0B10);
                 if (number == null) {
                     p.setStyle(Paint.Style.STROKE);
-                    p.setStrokeWidth(2.4f * u);
+                    p.setStrokeWidth(2.1f * u);
                     p.setStrokeCap(Paint.Cap.ROUND);
                     p.setStrokeJoin(Paint.Join.ROUND);
                     Path path = new Path();
-                    path.moveTo(cx - 5 * u, cy + 0.3f * u); path.lineTo(cx - 1.5f * u, cy + 4 * u); path.lineTo(cx + 5.5f * u, cy - 3.8f * u);
+                    path.moveTo(cx - 4.4f * u, cy + 0.2f * u); path.lineTo(cx - 1.3f * u, cy + 3.3f * u); path.lineTo(cx + 4.6f * u, cy - 3.2f * u);
                     cv.drawPath(path, p);
                 } else {
                     p.setTextAlign(Paint.Align.CENTER);

@@ -641,6 +641,7 @@ public class HomeActivity extends Activity {
             } else charging = false;
         }
         if (System.currentTimeMillis() < demoChargingUntil) charging = true;
+        if (System.currentTimeMillis() < demoBattUntil) { batt = demoBatt; charging = demoBattCharging; }
 
         int wifi = -1;
         boolean eth = false;
@@ -657,7 +658,9 @@ public class HomeActivity extends Activity {
         status.set(wifi, eth, batt, charging);
     }
 
-    private long demoChargingUntil = 0;
+    private long demoChargingUntil = 0, demoBattUntil = 0;
+    private int demoBatt;
+    private boolean demoBattCharging;
 
     // ------------------------------------------------------------------ lifecycle
 
@@ -667,6 +670,13 @@ public class HomeActivity extends Activity {
         if (pins != null) { Prefs.setPins(this, pins); lastFocusedPkg = null; }
         if (i.hasExtra("show_labels")) Prefs.setShowLabels(this, i.getBooleanExtra("show_labels", true));
         if (i.getBooleanExtra("demo_charging", false)) demoChargingUntil = System.currentTimeMillis() + 15000;
+        if (i.hasExtra("demo_battery")) {                         // testing: --ei demo_battery 1 [--ez demo_battery_charging true]
+            demoBatt = i.getIntExtra("demo_battery", 50);
+            demoBattCharging = i.getBooleanExtra("demo_battery_charging", false);
+            demoBattUntil = System.currentTimeMillis() + 15000;
+            refreshStatus();
+        }
+        if (i.hasExtra("demo_low_battery")) HomeKeyService.demoLowBattery(i.getIntExtra("demo_low_battery", 15));
         if (i.getBooleanExtra("open_panel", false)) h.postDelayed(new Runnable() {
             @Override public void run() { openPanel(); }
         }, 300);
