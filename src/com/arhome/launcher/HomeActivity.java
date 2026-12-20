@@ -338,6 +338,10 @@ public class HomeActivity extends Activity {
                         .translationZ((f || moving) && brand != 0 ? Ui.dp(HomeActivity.this, 14) : 0)
                         .setDuration(170).setInterpolator(new DecelerateInterpolator()).start();
                 Ui.setFocusRing(HomeActivity.this, v, f || moving, brand == 0 ? Ui.TEXT : brand);
+                if (f && brand != 0 && Ui.lastBrand != brand) {
+                    Ui.lastBrand = brand;
+                    if (Prefs.accent(HomeActivity.this) == 0) { Ui.refreshAccent(HomeActivity.this); status.invalidate(); }
+                }
                 halo.animateTo(f || moving ? 1f : 0f);
                 label.setTextColor(f ? Ui.TEXT : Ui.TEXT_DIM);
                 label.animate().translationY(f ? Ui.dp(HomeActivity.this, 6) : 0).setDuration(170).start();
@@ -586,6 +590,8 @@ public class HomeActivity extends Activity {
 
     void onLabelsChanged() { buildCards(true); }
 
+    void onAccentChanged() { status.invalidate(); }
+
     String wifiSummary() {
         if (lastEth) return getString(R.string.ethernet);
         if (lastWifi < 0) return getString(R.string.disconnected);
@@ -667,6 +673,7 @@ public class HomeActivity extends Activity {
     }
 
     @Override protected void onResume() {
+        Ui.refreshAccent(this);
         super.onResume();
         if (Prefs.stockMode(this)) {   // opened from Google TV's app list: AR Home is Home again
             Prefs.setStockMode(this, false);

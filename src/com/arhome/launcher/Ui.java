@@ -28,7 +28,33 @@ final class Ui {
     static final int TEXT_DIM = 0xFF9CA0AD;
     static final int PANEL = 0xF0121218;
     static final int ROW_FOCUS = 0x26FFFFFF;   // focused row in panels and menus
-    static final int ACCENT = 0xFF4ADE80;
+    /** Current accent (status highlights, active tiles, switches, checks). Refreshed by {@link #refreshAccent}. */
+    static int ACCENT = 0xFF5CD3F2;
+
+    /** Accent palette; index 0 (dynamic) follows the brand colour of the last app focused on Home. */
+    static final int[] ACCENTS = {0, 0xFF5CD3F2, 0xFF7AA7FF, 0xFFB794FF, 0xFFFF86BF, 0xFFFFB454, 0xFF6EE7A8, 0xFFE8E8EC};
+    static final int DEFAULT_ACCENT = 1;
+    /** Brand colour of the last app focused on Home (for the dynamic accent). */
+    static int lastBrand = 0;
+
+    static void refreshAccent(Context c) {
+        int i = Prefs.accent(c);
+        if (i < 0 || i >= ACCENTS.length) i = DEFAULT_ACCENT;
+        ACCENT = i == 0 ? readable(lastBrand != 0 ? lastBrand : ACCENTS[DEFAULT_ACCENT]) : ACCENTS[i];
+    }
+
+    /** Lighten a brand colour until it reads well as text/icon colour on the dark panel. */
+    static int readable(int col) {
+        float[] hsv = new float[3];
+        android.graphics.Color.colorToHSV(col, hsv);
+        if (hsv[1] < 0.15f) return 0xFFE8E8EC;          // greys/black/white brands
+        hsv[1] = Math.min(hsv[1], 0.65f);
+        hsv[2] = Math.max(hsv[2], 0.95f);
+        return android.graphics.Color.HSVToColor(hsv);
+    }
+
+    /** The accent at a given alpha (0..255), for tinted backgrounds. */
+    static int accentAlpha(int alpha) { return (ACCENT & 0x00FFFFFF) | (alpha << 24); }
 
     private static final Map<String, Integer> BRANDS = new HashMap<>();
     static {

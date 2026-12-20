@@ -136,7 +136,7 @@ public class StatusView extends View {
     }
 
     private int battColor(int normal) {
-        if (charging) return 0xFF4ADE80;
+        if (charging) return Ui.ACCENT;
         if (battery < 0) return normal;
         if (battery <= 15) return 0xFFFF5A5A;
         if (battery <= 30) return 0xFFFFC145;

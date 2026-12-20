@@ -122,6 +122,7 @@ public class QuickPanel extends FrameLayout {
      * centre of the image, and every option lives in the tile's own sub-page instead of a long list.
      */
     void build() {
+        Ui.refreshAccent(getContext());
         list.removeAllViews();
         firstRow = null;
         inPage = false;
@@ -149,6 +150,27 @@ public class QuickPanel extends FrameLayout {
 
         // ---- tiles ----
         List<View> tiles = new java.util.ArrayList<>();
+        tiles.add(tile("wifi", IconView.WIFI, c.getString(R.string.wifi), host.wifiShort(), host.wifiOn(),
+                settings(Settings.ACTION_WIFI_SETTINGS), null));
+        tiles.add(tile("audio", IconView.HEADPHONES, c.getString(R.string.audio_output), Audio.currentOutput(c), false,
+                new Runnable() { @Override public void run() { audioPage(); } }, null));
+        if (SleepReceiver.available(c)) {
+            int left = SleepReceiver.minutesLeft(c);
+            tiles.add(tile("timer", IconView.TIMER, c.getString(R.string.timer_tile),
+                    left > 0 ? HomeActivity.duration(c, left) : c.getString(R.string.off), left > 0,
+                    new Runnable() { @Override public void run() { timerPage(); } }, null));
+        }
+        tiles.add(tile("bt", IconView.BT, c.getString(R.string.bluetooth), c.getString(R.string.bt_tile_sub), false,
+                new Runnable() { @Override public void run() { Audio.openAccessories(c, false); } },
+                new Runnable() { @Override public void run() { Audio.openAccessories(c, true); } }));
+        if (gw && Glasses.get(c, Glasses.QUIET_SUPPORTED, 0) == 1) {
+            final boolean q = Glasses.get(c, Glasses.QUIET, 0) == 1;
+            tiles.add(tile("quiet", IconView.MOON, c.getString(R.string.quiet_tile), c.getString(q ? R.string.on : R.string.off), q,
+                    new Runnable() { @Override public void run() {
+                        Glasses.set(c, Glasses.QUIET, q ? 0 : 1);
+                        rebuildKeepFocus("quiet");
+                    } }, null));
+        }
         if (Power.canWrite(c) && !Power.savers(c).isEmpty()) {
             final boolean on = Power.saverEnabled(c);
             tiles.add(tile("saver", IconView.IMAGE, c.getString(R.string.screensaver),
@@ -161,36 +183,15 @@ public class QuickPanel extends FrameLayout {
                     } },
                     new Runnable() { @Override public void run() { saverPage(); } }));
         }
-        tiles.add(tile("wifi", IconView.WIFI, c.getString(R.string.wifi), host.wifiShort(), host.wifiOn(),
-                settings(Settings.ACTION_WIFI_SETTINGS), null));
-        tiles.add(tile("bt", IconView.BT, c.getString(R.string.bluetooth), c.getString(R.string.bt_tile_sub), false,
-                new Runnable() { @Override public void run() { Audio.openAccessories(c, false); } },
-                new Runnable() { @Override public void run() { Audio.openAccessories(c, true); } }));
-        tiles.add(tile("audio", IconView.HEADPHONES, c.getString(R.string.audio_output), Audio.currentOutput(c), false,
-                new Runnable() { @Override public void run() { audioPage(); } }, null));
-        if (SleepReceiver.available(c)) {
-            int left = SleepReceiver.minutesLeft(c);
-            tiles.add(tile("timer", IconView.TIMER, c.getString(R.string.timer_tile),
-                    left > 0 ? HomeActivity.duration(c, left) : c.getString(R.string.off), left > 0,
-                    new Runnable() { @Override public void run() { timerPage(); } }, null));
-        }
-        if (gw && Glasses.get(c, Glasses.QUIET_SUPPORTED, 0) == 1) {
-            final boolean q = Glasses.get(c, Glasses.QUIET, 0) == 1;
-            tiles.add(tile("quiet", IconView.MOON, c.getString(R.string.quiet_tile), c.getString(q ? R.string.on : R.string.off), q,
-                    new Runnable() { @Override public void run() {
-                        Glasses.set(c, Glasses.QUIET, q ? 0 : 1);
-                        rebuildKeepFocus("quiet");
-                    } }, null));
-        }
         if (SleepReceiver.available(c)) {
             tiles.add(tile("power", IconView.POWER, c.getString(R.string.power_tile), c.getString(R.string.power_tile_sub), false,
                     new Runnable() { @Override public void run() { close(); SleepReceiver.sleepNow(c); } },
                     new Runnable() { @Override public void run() { timerPage(); } }));
         }
-        tiles.add(tile("settings", IconView.GEAR, c.getString(R.string.settings_tile), c.getString(R.string.settings_tile_sub), false,
-                settings(Settings.ACTION_SETTINGS), null));
         tiles.add(tile("more", IconView.GRID, c.getString(R.string.more_tile), c.getString(R.string.more_tile_sub), false,
                 new Runnable() { @Override public void run() { morePage(); } }, null));
+        tiles.add(tile("settings", IconView.GEAR, c.getString(R.string.settings_tile), c.getString(R.string.settings_tile_sub), false,
+                settings(Settings.ACTION_SETTINGS), null));
         grid(tiles, 3);
     }
 
@@ -229,7 +230,7 @@ public class QuickPanel extends FrameLayout {
         st.setSingleLine(true);
         st.setEllipsize(android.text.TextUtils.TruncateAt.END);
         t.addView(st);
-        final int idle = active ? 0x1F4ADE80 : 0x0FFFFFFF;
+        final int idle = active ? Ui.accentAlpha(0x24) : 0x0FFFFFFF;
         t.setBackground(Ui.round(idle, Ui.dp(c, 16)));
         t.setOnFocusChangeListener(new OnFocusChangeListener() {
             @Override public void onFocusChange(View v, boolean f) {
@@ -351,6 +352,55 @@ public class QuickPanel extends FrameLayout {
         focusCheckedOrFirst();
     }
 
+    private static final int[] ACCENT_NAMES = {R.string.accent_dynamic, R.string.accent_cyan, R.string.accent_blue,
+            R.string.accent_violet, R.string.accent_pink, R.string.accent_amber, R.string.accent_green, R.string.accent_white};
+
+    private String accentName(Context c, int i) {
+        return c.getString(ACCENT_NAMES[i >= 0 && i < ACCENT_NAMES.length ? i : Ui.DEFAULT_ACCENT]);
+    }
+
+    /** Colour dot in place of the row icon. */
+    private void leadSwatch(View row, int color) {
+        Context c = getContext();
+        View dot = new View(c);
+        GradientDrawable g = new GradientDrawable();
+        g.setShape(GradientDrawable.OVAL);
+        g.setColor(color);
+        g.setStroke(Ui.dp(c, 1), 0x40FFFFFF);
+        dot.setBackground(g);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(c, 22), Ui.dp(c, 22));
+        lp.leftMargin = Ui.dp(c, 1);
+        lp.rightMargin = Ui.dp(c, 15);
+        lp.gravity = android.view.Gravity.CENTER_VERTICAL;
+        ((LinearLayout) row).addView(dot, 0, lp);
+    }
+
+    private void accentPage() {
+        final Context c = getContext();
+        openPage(c.getString(R.string.accent), new Runnable() { @Override public void run() {
+            morePage();
+            focusTitle(c.getString(R.string.accent));
+        } });
+        int cur = Prefs.accent(c);
+        for (int i = 1; i < Ui.ACCENTS.length; i++) addAccent(c, i, cur);
+        addAccent(c, 0, cur);
+        focusCheckedOrFirst();
+    }
+
+    private void addAccent(final Context c, final int i, int cur) {
+        int col = i == 0 ? Ui.readable(Ui.lastBrand != 0 ? Ui.lastBrand : Ui.ACCENTS[Ui.DEFAULT_ACCENT]) : Ui.ACCENTS[i];
+        View r = action(-1, accentName(c, i), i == 0 ? c.getString(R.string.accent_dynamic_sub) : null, new Runnable() {
+            @Override public void run() {
+                Prefs.setAccent(c, i);
+                Ui.refreshAccent(c);
+                host.onAccentChanged();
+                accentPage();
+            }
+        });
+        leadSwatch(r, col);
+        if (i == cur) attach(checkMark(c));
+    }
+
     private void morePage() {
         final Context c = getContext();
         openPage(c.getString(R.string.more_tile), null);
@@ -361,6 +411,10 @@ public class QuickPanel extends FrameLayout {
         action(IconView.GRID, c.getString(R.string.edit_home), null, new Runnable() {
             @Override public void run() { host.openPicker(); }
         });
+        View ar = action(-1, c.getString(R.string.accent), accentName(c, Prefs.accent(c)), new Runnable() {
+            @Override public void run() { accentPage(); }
+        });
+        leadSwatch(ar, Ui.ACCENT);
         if (Power.canWrite(c)) {
             section(c.getString(R.string.screen_power));
             if (!Power.savers(c).isEmpty()) action(IconView.IMAGE, c.getString(R.string.screensaver), saverText(c), new Runnable() {
@@ -676,7 +730,7 @@ public class QuickPanel extends FrameLayout {
 
         @Override protected void onDraw(Canvas c) {
             float h = getHeight(), w = getWidth();
-            p.setColor(on ? 0xFF4ADE80 : 0x40FFFFFF);
+            p.setColor(on ? Ui.ACCENT : 0x40FFFFFF);
             r.set(0, 0, w, h);
             c.drawRoundRect(r, h / 2, h / 2, p);
             p.setColor(on ? 0xFF0B0B10 : Ui.TEXT);

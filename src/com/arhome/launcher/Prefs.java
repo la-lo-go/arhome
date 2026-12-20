@@ -37,6 +37,10 @@ final class Prefs {
         setPins(c, new ArrayList<>(Arrays.asList(csv.split(","))));
     }
 
+    static int accent(Context c) { return sp(c).getInt("accent", Ui.DEFAULT_ACCENT); }
+
+    static void setAccent(Context c, int i) { sp(c).edit().putInt("accent", i).apply(); }
+
     static boolean showLabels(Context c) { return sp(c).getBoolean(LABELS, true); }
 
     /** "Use Google TV's own Home": AR Home stops intercepting HOME until it is opened again. */
