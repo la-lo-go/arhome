@@ -102,7 +102,6 @@
     <string name="idle_hint_saver">The screensaver shows first, then the screen turns off. Video apps keep it on while playing.</string>
     <string name="accent">Accent colour</string>
     <string name="accent_dynamic">Dynamic</string>
-    <string name="accent_dynamic_sub">Takes the colour of the app you select</string>
     <string name="accent_cyan">Cyan</string>
     <string name="accent_blue">Blue</string>
     <string name="accent_violet">Violet</string>
@@ -111,4 +110,17 @@
     <string name="accent_green">Green</string>
     <string name="accent_white">White</string>
     <string name="low_batt_title">Battery at %1$d%%</string>
+    <string name="options">Options</string>
+    <string name="batt_warn">Low battery warnings</string>
+    <string name="idle_tile">Auto turn-off</string>
+    <string name="media_back10">Back 10 seconds</string>
+    <string name="media_play_pause">Play or pause</string>
+    <string name="media_fwd10">Forward 10 seconds</string>
+    <string name="continue_watching">Continue watching</string>
+    <string name="cw_empty">Nothing in progress.</string>
+    <string name="cw_left">%1$s left</string>
+    <string name="cw_play_error">Could not start playback.</string>
+    <string name="batt_warn_sub">At 15% and at 5%</string>
+    <string name="episode_code_str">S%1$s · E%2$s</string>
+    <string name="episode_only">Episode %1$s</string>
 </resources>

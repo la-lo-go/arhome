@@ -13,6 +13,8 @@ $A shell settings put secure accessibility_enabled 1
 $A shell pm grant com.arhome.launcher android.permission.WRITE_SECURE_SETTINGS
 # Optional: "Turn off when idle" (system screen-off timeout)
 $A shell appops set com.arhome.launcher WRITE_SETTINGS allow || true
+$A shell pm grant com.arhome.launcher android.permission.READ_TV_LISTINGS || true      # Watch next / channels
+$A shell cmd notification allow_listener com.arhome.launcher/com.arhome.launcher.MediaListener || true   # now playing
 # Optional: "Turn off now" and the turn-off timer
 $A shell dpm set-active-admin com.arhome.launcher/.AdminReceiver || true
 $A shell am start -n com.arhome.launcher/.HomeActivity

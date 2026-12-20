@@ -160,7 +160,8 @@ public class StatusView extends View {
     }
 
     private void drawWifi(Canvas c, float x, float cy, int col) {
-        float s = 26 * d, cx = x + s / 2, by = cy + s * 0.38f;
+        // arcs + dot span by-19.9 .. by+1.7: put that box on the same centre line as the gear
+        float s = 26 * d, cx = x + s / 2, by = cy + 9.1f * d;
         p.setStyle(Paint.Style.STROKE);
         p.setStrokeWidth(2.6f * d);
         int dim = (col & 0x00FFFFFF) | 0x40000000;

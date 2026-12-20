@@ -54,4 +54,33 @@ final class Prefs {
     static void setStockMode(Context c, boolean v) { sp(c).edit().putBoolean("stock_mode", v).commit(); }
 
     static void setShowLabels(Context c, boolean v) { sp(c).edit().putBoolean(LABELS, v).apply(); }
+
+    /** Fixed warning levels, highest first. */
+    static final int[] BATT_LEVELS = {15, 5};
+
+    static boolean lowBatteryOn(Context c) { return sp(c).getBoolean("low_batt_on", true); }
+
+    static void setLowBatteryOn(Context c, boolean v) { sp(c).edit().putBoolean("low_batt_on", v).putInt("low_batt_warned", 0).apply(); }
+
+    /** Levels to warn at; empty = warnings off. */
+    static int[] lowBatteryLevels(Context c) { return lowBatteryOn(c) ? BATT_LEVELS : new int[0]; }
+
+    static boolean contains(int[] a, int v) { for (int x : a) if (x == v) return true; return false; }
+
+    static final String[] TILES = {"wifi", "audio", "bt", "timer", "idle", "saver"};
+
+    /** Quick-panel tile order (all known keys, user order first). */
+    static List<String> tileOrder(Context c) {
+        List<String> out = new ArrayList<>();
+        for (String k : sp(c).getString("tile_order", "").split(","))
+            if (Arrays.asList(TILES).contains(k) && !out.contains(k)) out.add(k);
+        for (String k : TILES) if (!out.contains(k)) out.add(k);
+        return out;
+    }
+
+    static void setTileOrder(Context c, List<String> keys) {
+        StringBuilder b = new StringBuilder();
+        for (String k : keys) { if (b.length() > 0) b.append(','); b.append(k); }
+        sp(c).edit().putString("tile_order", b.toString()).apply();
+    }
 }

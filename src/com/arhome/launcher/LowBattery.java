@@ -16,10 +16,9 @@ import android.widget.TextView;
 
 /**
  * Low battery warnings for the pack, shown over any app (as an accessibility overlay, so no extra
- * permission is needed). Warns once at 15 %, 10 % and 5 % while discharging; plugging in resets it.
+ * permission is needed). Warns once at 15 % and once at 5 % while discharging (can be switched off); plugging in resets it.
  */
 final class LowBattery {
-    private static final int[] LEVELS = {15, 10, 5};
     private static final long SHOW_MS = 7000;
 
     private final AccessibilityService svc;
@@ -49,13 +48,14 @@ final class LowBattery {
         int b = Glasses.battery(svc.getContentResolver());
         if (b < 0) return;                                   // no pack battery on this device
         int warned = Prefs.lowBatteryWarned(svc);
-        if (Glasses.charging(svc.getContentResolver()) || b > LEVELS[0] + 3) {
+        int[] levels = Prefs.lowBatteryLevels(svc);
+        if (Glasses.charging(svc.getContentResolver()) || levels.length == 0 || b > levels[0] + 3) {
             if (warned != 0) Prefs.setLowBatteryWarned(svc, 0);
             if (Glasses.charging(svc.getContentResolver())) hide();
             return;
         }
         int level = 0;
-        for (int l : LEVELS) if (b <= l) level = l;          // lowest threshold reached
+        for (int l : levels) if (b <= l) level = l;          // lowest threshold reached
         if (level == 0 || (warned != 0 && level >= warned)) return;
         Prefs.setLowBatteryWarned(svc, level);
         show(b);

@@ -101,7 +101,6 @@
     <string name="idle_hint_saver">Primero sale el salvapantallas y después se apaga. Las apps de vídeo la mantienen encendida mientras reproducen.</string>
     <string name="accent">Color de acento</string>
     <string name="accent_dynamic">Dinámico</string>
-    <string name="accent_dynamic_sub">Toma el color de la app que seleccionas</string>
     <string name="accent_cyan">Cian</string>
     <string name="accent_blue">Azul</string>
     <string name="accent_violet">Violeta</string>
@@ -110,4 +109,17 @@
     <string name="accent_green">Verde</string>
     <string name="accent_white">Blanco</string>
     <string name="low_batt_title">Batería al %1$d %%</string>
+    <string name="options">Opciones</string>
+    <string name="batt_warn">Avisos de batería baja</string>
+    <string name="idle_tile">Apagado auto.</string>
+    <string name="media_back10">Atrás 10 segundos</string>
+    <string name="media_play_pause">Reproducir o pausar</string>
+    <string name="media_fwd10">Adelante 10 segundos</string>
+    <string name="continue_watching">Seguir viendo</string>
+    <string name="cw_empty">No tienes nada a medias.</string>
+    <string name="cw_left">quedan %1$s</string>
+    <string name="cw_play_error">No se pudo empezar a reproducir.</string>
+    <string name="batt_warn_sub">Al 15 % y al 5 %</string>
+    <string name="episode_code_str">T%1$s · E%2$s</string>
+    <string name="episode_only">Episodio %1$s</string>
 </resources>

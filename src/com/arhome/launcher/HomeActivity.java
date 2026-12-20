@@ -338,10 +338,6 @@ public class HomeActivity extends Activity {
                         .translationZ((f || moving) && brand != 0 ? Ui.dp(HomeActivity.this, 14) : 0)
                         .setDuration(170).setInterpolator(new DecelerateInterpolator()).start();
                 Ui.setFocusRing(HomeActivity.this, v, f || moving, brand == 0 ? Ui.TEXT : brand);
-                if (f && brand != 0 && Ui.lastBrand != brand) {
-                    Ui.lastBrand = brand;
-                    if (Prefs.accent(HomeActivity.this) == 0) { Ui.refreshAccent(HomeActivity.this); status.invalidate(); }
-                }
                 halo.animateTo(f || moving ? 1f : 0f);
                 label.setTextColor(f ? Ui.TEXT : Ui.TEXT_DIM);
                 label.animate().translationY(f ? Ui.dp(HomeActivity.this, 6) : 0).setDuration(170).start();
@@ -415,6 +411,11 @@ public class HomeActivity extends Activity {
         final View card = ((ViewGroup) cell).getChildAt(0);
         final String pkg = (String) cell.getTag();
         moveActions.removeAllViews();
+        if (TvContent.has(this, pkg)) {   // the app publishes Watch next / channels for the TV home
+            moveActions.addView(chip(getString(R.string.continue_watching), card, new Runnable() {
+                @Override public void run() { exitMove(); panel.openContent(pkg); }
+            }));
+        }
         moveActions.addView(chip(getString(R.string.remove_short), card, new Runnable() {
             @Override public void run() {
                 List<String> pins = Prefs.pins(HomeActivity.this);
@@ -463,6 +464,7 @@ public class HomeActivity extends Activity {
     private void moveBy(int d) {
         int idx = cells.indexOf(movingCell), n = idx + d;
         if (idx < 0 || n < 0 || n >= cells.size()) return;
+        arrows.hide();                 // old arrows would point the wrong way at the new position
         cells.remove(idx);
         cells.add(n, movingCell);
         row.removeView(movingCell);
@@ -491,7 +493,8 @@ public class HomeActivity extends Activity {
     private void updateArrows() {
         if (movingCell == null) return;
         final View card = ((ViewGroup) movingCell).getChildAt(0);
-        card.postDelayed(new Runnable() {
+        h.removeCallbacks(arrowsJob);
+        arrowsJob = new Runnable() {
             @Override public void run() {
                 if (movingCell == null) return;
                 int[] a = new int[2], b = new int[2];
@@ -501,8 +504,11 @@ public class HomeActivity extends Activity {
                 arrows.show(a[0] - b[0], a[1] - b[1], card.getWidth() * card.getScaleX(), card.getHeight() * card.getScaleY(),
                         idx > 0, idx < cells.size() - 1);
             }
-        }, 180);
+        };
+        h.postDelayed(arrowsJob, 180);
     }
+
+    private Runnable arrowsJob;
 
     private TextView chip(String text, final View upTarget, final Runnable r) {
         final TextView t = Ui.text(this, text, 14, Ui.TEXT, true);
@@ -579,6 +585,8 @@ public class HomeActivity extends Activity {
         scrim.animate().alpha(1f).setDuration(200).start();
         panel.open();
     }
+
+    void openPanelForPage() { openPanel(); }
 
     void onPanelClosed() {
         scrim.animate().alpha(0f).setDuration(180).withEndAction(new Runnable() {

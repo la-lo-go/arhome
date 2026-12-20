@@ -34,11 +34,13 @@ public class QuickPanel extends FrameLayout {
     }
 
     @Override protected void onDetachedFromWindow() {
+        stopMedia();
         try { getContext().unregisterReceiver(volumeRx); } catch (Exception ignored) {}
         super.onDetachedFromWindow();
     }
     private final LinearLayout list;
     private final ScrollView sv;
+    private final ArrowsView arrows;
     private boolean inPage;
     private String returnKey;
     private Runnable parent;   // page to return to on BACK (null = main page)
@@ -66,8 +68,17 @@ public class QuickPanel extends FrameLayout {
         list = new LinearLayout(a);
         list.setOrientation(LinearLayout.VERTICAL);
         list.setPadding(Ui.dp(a, 14), Ui.dp(a, 8), Ui.dp(a, 14), Ui.dp(a, 16));
+        list.setClipChildren(false);
+        list.setClipToPadding(false);
+        sv.setClipChildren(false);
+        sv.setClipToPadding(false);
         sv.addView(list);
         addView(sv, new LayoutParams(-1, -1));
+        arrows = new ArrowsView(a);
+        addView(arrows, new LayoutParams(-1, -1));
+        sv.setOnScrollChangeListener(new View.OnScrollChangeListener() {
+            @Override public void onScrollChange(View v, int x, int y, int ox, int oy) { updateArrows(0); }
+        });
         setVisibility(GONE);
         setTranslationX(hiddenX());
     }
@@ -93,6 +104,9 @@ public class QuickPanel extends FrameLayout {
         if (!open) return;
         open = false;
         inPage = false;
+        movingKey = null;
+        arrows.hide();
+        stopMedia();
         animate().translationX(hiddenX()).setDuration(180).withEndAction(new Runnable() {
             @Override public void run() { setVisibility(GONE); }
         }).start();
@@ -106,13 +120,18 @@ public class QuickPanel extends FrameLayout {
      */
     void build() {
         Ui.refreshAccent(getContext());
+        stopMedia();
         list.removeAllViews();
         firstRow = null;
+        firstSlider = null;
         inPage = false;
         parent = null;
         sv.scrollTo(0, 0);
+        if (movingKey == null) arrows.hide();
         final Context c = getContext();
         final boolean glasses = Glasses.present(c), gw = glasses && Glasses.canWrite(c);
+
+        nowPlaying();
 
         // ---- sliders ----
         if (glasses) section(Glasses.model(c));
@@ -131,58 +150,110 @@ public class QuickPanel extends FrameLayout {
         });
         if (glasses && !gw) hint(c.getString(R.string.needs_grant));
 
-        // ---- tiles ----
+        // ---- six tiles, user order (hold OK to move) ----
         List<View> tiles = new java.util.ArrayList<>();
-        tiles.add(tile("wifi", IconView.WIFI, c.getString(R.string.wifi), host.wifiShort(), host.wifiOn(),
-                settings(Settings.ACTION_WIFI_SETTINGS), null));
-        tiles.add(tile("audio", IconView.HEADPHONES, c.getString(R.string.audio_output), Audio.currentOutput(c), false,
-                new Runnable() { @Override public void run() { audioPage(); } }, null));
-        if (SleepReceiver.available(c)) {
-            int left = SleepReceiver.minutesLeft(c);
-            tiles.add(tile("timer", IconView.TIMER, c.getString(R.string.timer_tile),
-                    left > 0 ? HomeActivity.duration(c, left) : c.getString(R.string.off), left > 0,
-                    new Runnable() { @Override public void run() { timerPage(); } }, null));
+        for (String k : Prefs.tileOrder(c)) {
+            View t = makeTile(k);
+            if (t != null) tiles.add(t);
         }
-        tiles.add(tile("bt", IconView.BT, c.getString(R.string.bluetooth), c.getString(R.string.bt_tile_sub), false,
-                new Runnable() { @Override public void run() { Audio.openAccessories(c, false); } },
-                new Runnable() { @Override public void run() { Audio.openAccessories(c, true); } }));
-        if (gw && Glasses.get(c, Glasses.QUIET_SUPPORTED, 0) == 1) {
-            final boolean q = Glasses.get(c, Glasses.QUIET, 0) == 1;
-            tiles.add(tile("quiet", IconView.MOON, c.getString(R.string.quiet_tile), c.getString(q ? R.string.on : R.string.off), q,
-                    new Runnable() { @Override public void run() {
-                        Glasses.set(c, Glasses.QUIET, q ? 0 : 1);
-                        rebuildKeepFocus("quiet");
-                    } }, null));
-        }
-        if (Power.canWrite(c) && !Power.savers(c).isEmpty()) {
-            final boolean on = Power.saverEnabled(c);
-            tiles.add(tile("saver", IconView.IMAGE, c.getString(R.string.screensaver),
-                    on ? saverName(c) : c.getString(R.string.off), on,
-                    new Runnable() { @Override public void run() {
-                        if (!Power.saverEnabled(c)) { saverPage(); return; }
-                        close();
-                        Power.startSaverSoon(c);
-                        android.widget.Toast.makeText(c, R.string.saver_now_toast, android.widget.Toast.LENGTH_LONG).show();
-                    } },
-                    new Runnable() { @Override public void run() { saverPage(); } }));
-        }
-        if (SleepReceiver.available(c)) {
-            tiles.add(tile("power", IconView.POWER, c.getString(R.string.power_tile), c.getString(R.string.power_tile_sub), false,
-                    new Runnable() { @Override public void run() { close(); SleepReceiver.sleepNow(c); } },
-                    new Runnable() { @Override public void run() { timerPage(); } }));
-        }
-        tiles.add(tile("more", IconView.GRID, c.getString(R.string.more_tile), c.getString(R.string.more_tile_sub), false,
-                new Runnable() { @Override public void run() { morePage(); } }, null));
-        tiles.add(tile("settings", IconView.GEAR, c.getString(R.string.settings_tile), c.getString(R.string.settings_tile_sub), false,
-                settings(Settings.ACTION_SETTINGS), null));
         grid(tiles, 3);
+        if (!tiles.isEmpty() && volumeSlider != null) {
+            // D-pad down from the sliders goes to the first tile (top-left), not the nearest one
+            View first = tiles.get(0);
+            first.setId(View.generateViewId());
+            ((View) volumeSlider.getParent()).setNextFocusDownId(first.getId());
+        }
+
+        // ---- everything else: plain rows ----
+        section(c.getString(R.string.options));
+        if (gw && Glasses.get(c, Glasses.QUIET_SUPPORTED, 0) == 1) {
+            toggle(IconView.MOON, c.getString(R.string.quiet_tile), null, Glasses.get(c, Glasses.QUIET, 0) == 1, new Toggle() {
+                @Override public boolean flip(boolean v) { return Glasses.set(c, Glasses.QUIET, v ? 1 : 0); }
+            });
+        }
+        if (Glasses.battery(c.getContentResolver()) >= 0) {
+            toggle(IconView.BATTERY, c.getString(R.string.batt_warn), c.getString(R.string.batt_warn_sub), Prefs.lowBatteryOn(c), new Toggle() {
+                @Override public boolean flip(boolean v) { Prefs.setLowBatteryOn(c, v); return true; }
+            });
+        }
+        toggle(IconView.LABELS, c.getString(R.string.show_labels), null, Prefs.showLabels(c), new Toggle() {
+            @Override public boolean flip(boolean v) { Prefs.setShowLabels(c, v); host.onLabelsChanged(); return true; }
+        });
+        action(IconView.GRID, c.getString(R.string.edit_home), null, new Runnable() {
+            @Override public void run() { host.openPicker(); }
+        });
+        View ar = action(-1, c.getString(R.string.accent), accentName(c, Prefs.accent(c)), new Runnable() {
+            @Override public void run() { accentPage(); }
+        });
+        leadSwatch(ar, Ui.ACCENT);
+        if (!Ui.stockHome(c).isEmpty() && Ui.usable(c, Ui.stockHome(c))) {
+            action(IconView.HOME, c.getString(R.string.use_stock), c.getString(R.string.use_stock_sub), new Runnable() {
+                @Override public void run() { close(); HomeKeyService.openStock(c); }
+            });
+        }
+        if (SleepReceiver.available(c)) {
+            action(IconView.POWER, c.getString(R.string.sleep_now), null, new Runnable() {
+                @Override public void run() { close(); SleepReceiver.sleepNow(c); }
+            });
+        }
+        action(IconView.GEAR, c.getString(R.string.system_settings), null, settings(Settings.ACTION_SETTINGS));
+        firstRow = firstSlider;
+    }
+
+    private View firstSlider;
+
+    /** Back from a sub-page of the main page: rebuild it and focus the row we came from. */
+    private Runnable toMain(final String title) {
+        return new Runnable() { @Override public void run() { build(); focusTitle(title); } };
+    }
+
+    private View makeTile(String k) {
+        final Context c = getContext();
+        switch (k) {
+            case "wifi":
+                return tile(k, IconView.WIFI, c.getString(R.string.wifi), host.wifiShort(), host.wifiOn(),
+                        settings(Settings.ACTION_WIFI_SETTINGS));
+            case "audio":
+                return tile(k, IconView.HEADPHONES, c.getString(R.string.audio_output), Audio.currentOutput(c), Audio.route(c) != 0,
+                        new Runnable() { @Override public void run() { audioPage(); } });
+            case "bt":
+                return tile(k, IconView.BT, c.getString(R.string.bluetooth), c.getString(R.string.bt_tile_sub), Audio.route(c) == 1,
+                        new Runnable() { @Override public void run() { Audio.openAccessories(c, false); } });
+            case "timer": {
+                if (!SleepReceiver.available(c)) return null;
+                int left = SleepReceiver.minutesLeft(c);
+                return tile(k, IconView.TIMER, c.getString(R.string.timer_tile),
+                        left > 0 ? HomeActivity.duration(c, left) : c.getString(R.string.off), left > 0,
+                        new Runnable() { @Override public void run() { timerPage(); } });
+            }
+            case "idle": {
+                if (!Power.canWrite(c)) return null;
+                int m = Power.idleOff(c);
+                return tile(k, IconView.MOON, c.getString(R.string.idle_tile),
+                        m == Power.NEVER ? c.getString(R.string.never) : HomeActivity.duration(c, m), m != Power.NEVER,
+                        new Runnable() { @Override public void run() { idlePage(); } });
+            }
+            case "saver": {
+                if (!Power.canWrite(c) || Power.savers(c).isEmpty()) return null;
+                boolean on = Power.saverEnabled(c);
+                return tile(k, IconView.IMAGE, c.getString(R.string.screensaver), on ? saverName(c) : c.getString(R.string.off), on,
+                        new Runnable() { @Override public void run() { saverPage(); } });
+            }
+        }
+        return null;
     }
 
     // ---------- tiles ----------
 
-    /** A Google-TV-style tile: icon, title and state; press = main action, hold OK / MENU = options. */
-    private View tile(String key, int icon, String title, String sub, final boolean active, final Runnable click, final Runnable hold) {
+    private String movingKey;
+    private boolean swallowUp;
+    private boolean animateMove;
+    private static final float MOVE_SCALE = 1.06f;
+
+    /** A Google-TV-style tile: icon, title and state. Press = open it; hold OK = move it. */
+    private View tile(final String key, int icon, String title, String sub, final boolean active, final Runnable click) {
         final Context c = getContext();
+        final boolean moving = key.equals(movingKey);
         final LinearLayout t = new LinearLayout(c);
         t.setOrientation(LinearLayout.VERTICAL);
         t.setPadding(Ui.dp(c, 12), Ui.dp(c, 11), Ui.dp(c, 8), Ui.dp(c, 9));
@@ -190,20 +261,10 @@ public class QuickPanel extends FrameLayout {
         t.setFocusable(true);
         t.setClickable(true);
         t.setTag(R.id.key, key);
-        t.setContentDescription(title + ", " + sub + (hold != null ? ". " + c.getString(R.string.tiles_hint) : ""));
+        t.setContentDescription(title + ", " + sub);
         final IconView iv = new IconView(c, icon);
         iv.setColor(active ? Ui.ACCENT : Ui.TEXT_DIM);
-        LinearLayout top = new LinearLayout(c);
-        top.setOrientation(LinearLayout.HORIZONTAL);
-        top.addView(iv, new LinearLayout.LayoutParams(Ui.dp(c, 24), Ui.dp(c, 24)));
-        if (hold != null) {
-            // three dots: "hold OK for more" without a line of help text
-            top.addView(new View(c), new LinearLayout.LayoutParams(0, 1, 1));
-            TextView dots = Ui.text(c, "\u2022\u2022\u2022", 9, 0x80FFFFFF, false);
-            dots.setLetterSpacing(0.15f);
-            top.addView(dots, new LinearLayout.LayoutParams(-2, -2));
-        }
-        t.addView(top, new LinearLayout.LayoutParams(-1, -2));
+        t.addView(iv, new LinearLayout.LayoutParams(Ui.dp(c, 24), Ui.dp(c, 24)));
         final TextView tt = Ui.text(c, title, 14, Ui.TEXT, true);
         tt.setSingleLine(true);
         tt.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -214,9 +275,25 @@ public class QuickPanel extends FrameLayout {
         st.setEllipsize(android.text.TextUtils.TruncateAt.END);
         t.addView(st);
         final int idle = active ? Ui.accentAlpha(0x24) : 0x0FFFFFFF;
-        t.setBackground(Ui.round(idle, Ui.dp(c, 16)));
+        if (moving) {
+            // moving: accent tint + accent stroke, slightly larger; the others are dimmed
+            GradientDrawable mbg = Ui.round(Ui.accentAlpha(0x40), Ui.dp(c, 16));
+            mbg.setStroke(Ui.dp(c, 2), Ui.ACCENT);
+            t.setBackground(mbg);
+            if (animateMove) {
+                animateMove = false;
+                t.animate().scaleX(MOVE_SCALE).scaleY(MOVE_SCALE).setDuration(160).start();
+            } else {
+                t.setScaleX(MOVE_SCALE);
+                t.setScaleY(MOVE_SCALE);
+            }
+        } else {
+            t.setBackground(Ui.round(idle, Ui.dp(c, 16)));
+            if (movingKey != null) t.setAlpha(0.45f);
+        }
         t.setOnFocusChangeListener(new OnFocusChangeListener() {
             @Override public void onFocusChange(View v, boolean f) {
+                if (moving) { iv.setColor(Ui.TEXT); return; }
                 GradientDrawable bg = Ui.round(f ? 0x33FFFFFF : idle, Ui.dp(c, 16));
                 if (f) bg.setStroke(Ui.dp(c, 2), Ui.TEXT);
                 t.setBackground(bg);
@@ -224,20 +301,65 @@ public class QuickPanel extends FrameLayout {
             }
         });
         t.setOnClickListener(new OnClickListener() {
-            @Override public void onClick(View v) { click.run(); }
+            @Override public void onClick(View v) { if (movingKey == null) click.run(); }
         });
-        if (hold != null) {
-            t.setOnLongClickListener(new OnLongClickListener() {
-                @Override public boolean onLongClick(View v) { hold.run(); return true; }
-            });
-            t.setOnKeyListener(new OnKeyListener() {
-                @Override public boolean onKey(View v, int code, KeyEvent e) {
-                    if (code == KeyEvent.KEYCODE_MENU && e.getAction() == KeyEvent.ACTION_UP) { hold.run(); return true; }
-                    return false;
+        t.setOnLongClickListener(new OnLongClickListener() {
+            @Override public boolean onLongClick(View v) {
+                if (movingKey == null) { swallowUp = true; startMove(key); }
+                return true;
+            }
+        });
+        t.setOnKeyListener(new OnKeyListener() {
+            @Override public boolean onKey(View v, int code, KeyEvent e) {
+                boolean up = e.getAction() == KeyEvent.ACTION_UP;
+                if (code == KeyEvent.KEYCODE_MENU) {
+                    if (up) { if (movingKey == null) startMove(key); else endMove(); }
+                    return true;
                 }
-            });
-        }
+                if (!key.equals(movingKey)) return false;
+                boolean ok = code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER;
+                if (ok) {
+                    if (up) { if (swallowUp) swallowUp = false; else endMove(); }
+                    return true;
+                }
+                int d = code == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : code == KeyEvent.KEYCODE_DPAD_RIGHT ? 1
+                        : code == KeyEvent.KEYCODE_DPAD_UP ? -3 : code == KeyEvent.KEYCODE_DPAD_DOWN ? 3 : 0;
+                if (d == 0) return false;
+                if (!up) moveTile(key, d);
+                return true;
+            }
+        });
         return t;
+    }
+
+    private void startMove(String key) {
+        movingKey = key;
+        animateMove = true;
+        rebuildKeepFocus(key);
+    }
+
+    private void endMove() {
+        String k = movingKey;
+        movingKey = null;
+        swallowUp = false;
+        animateMove = false;
+        arrows.hide();
+        if (k != null) rebuildKeepFocus(k);
+    }
+
+    /** Swaps the moving tile with the one {@code d} places away among the tiles actually shown. */
+    private void moveTile(String key, int d) {
+        Context c = getContext();
+        List<String> all = Prefs.tileOrder(c);
+        List<String> shown = new java.util.ArrayList<>();
+        for (String k : all) if (findKey(k) != null) shown.add(k);
+        int i = shown.indexOf(key), j = i + d;
+        if (i < 0 || j < 0 || j >= shown.size()) return;
+        int ai = all.indexOf(key), aj = all.indexOf(shown.get(j));
+        all.set(ai, shown.get(j));
+        all.set(aj, key);
+        Prefs.setTileOrder(c, all);
+        rebuildKeepFocus(key);
     }
 
     private void grid(List<View> tiles, int cols) {
@@ -246,6 +368,7 @@ public class QuickPanel extends FrameLayout {
         for (int i = 0; i < tiles.size(); i += cols) {
             LinearLayout r = new LinearLayout(c);
             r.setOrientation(LinearLayout.HORIZONTAL);
+            r.setClipChildren(false);
             for (int j = 0; j < cols; j++) {
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -1, 1);
                 if (j > 0) lp.leftMargin = gap;
@@ -253,7 +376,7 @@ public class QuickPanel extends FrameLayout {
                 else r.addView(new View(c), lp);
             }
             LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, -2);
-            rl.topMargin = i == 0 ? Ui.dp(c, 10) : gap;
+            rl.topMargin = i == 0 ? Ui.dp(c, 14) : gap;
             list.addView(r, rl);
         }
     }
@@ -262,6 +385,79 @@ public class QuickPanel extends FrameLayout {
         build();
         View v = findKey(key);
         if (v != null) v.requestFocus();
+        if (movingKey != null) updateArrows(animateMove ? 180 : 0);
+    }
+
+    /** Redraws the chevrons from the current state once the rebuilt tile has been laid out. */
+    private void updateArrows(int delay) {
+        if (movingKey == null) return;
+        arrows.postDelayed(new Runnable() {
+            @Override public void run() {
+                if (movingKey == null || inPage) { arrows.hide(); return; }
+                View t = findKey(movingKey);
+                if (t == null || t.getWidth() == 0) { arrows.hide(); return; }
+                List<String> shown = new java.util.ArrayList<>();
+                for (String k : Prefs.tileOrder(getContext())) if (findKey(k) != null) shown.add(k);
+                int i = shown.indexOf(movingKey), n = shown.size();
+                int[] a = new int[2], b = new int[2];
+                t.getLocationInWindow(a);
+                arrows.getLocationInWindow(b);
+                arrows.show(a[0] - b[0], a[1] - b[1], t.getWidth() * t.getScaleX(), t.getHeight() * t.getScaleY(),
+                        i > 0, i >= 0 && i < n - 1, i - 3 >= 0, i >= 0 && i + 3 < n);
+            }
+        }, delay);
+    }
+
+    /** Chevrons around the tile being moved (same style as the Home move arrows), only where it can move. */
+    static class ArrowsView extends View {
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path path = new Path();
+        private float x, y, w, h;
+        private boolean left, right, up, down, visible;
+
+        ArrowsView(Context c) {
+            super(c);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeCap(Paint.Cap.ROUND);
+            p.setStrokeJoin(Paint.Join.ROUND);
+            p.setColor(Ui.TEXT);
+        }
+
+        void show(float x, float y, float w, float h, boolean left, boolean right, boolean up, boolean down) {
+            this.x = x; this.y = y; this.w = w; this.h = h;
+            this.left = left; this.right = right; this.up = up; this.down = down;
+            visible = true;
+            invalidate();
+        }
+
+        void hide() { visible = false; invalidate(); }
+
+        @Override protected void onDraw(Canvas c) {
+            if (!visible) return;
+            float d = getResources().getDisplayMetrics().density, s = 6 * d, k = 4 * d, off = 5 * d;
+            float cx = x + w / 2, cy = y + h / 2;
+            p.setStrokeWidth(2.5f * d);
+            if (left) {
+                path.reset();
+                path.moveTo(x - off, cy - s); path.lineTo(x - off - k, cy); path.lineTo(x - off, cy + s);
+                c.drawPath(path, p);
+            }
+            if (right) {
+                path.reset();
+                path.moveTo(x + w + off, cy - s); path.lineTo(x + w + off + k, cy); path.lineTo(x + w + off, cy + s);
+                c.drawPath(path, p);
+            }
+            if (up) {
+                path.reset();
+                path.moveTo(cx - s, y - off); path.lineTo(cx, y - off - k); path.lineTo(cx + s, y - off);
+                c.drawPath(path, p);
+            }
+            if (down) {
+                path.reset();
+                path.moveTo(cx - s, y + h + off); path.lineTo(cx, y + h + off + k); path.lineTo(cx + s, y + h + off);
+                c.drawPath(path, p);
+            }
+        }
     }
 
     private View findKey(String key) {
@@ -320,10 +516,7 @@ public class QuickPanel extends FrameLayout {
 
     private void idlePage() {
         final Context c = getContext();
-        openPage(c.getString(R.string.idle_off), new Runnable() { @Override public void run() {
-            morePage();
-            focusTitle(c.getString(R.string.idle_off));
-        } });
+        openPage(c.getString(R.string.idle_off), null);
         hint(c.getString(Power.saverEnabled(c) ? R.string.idle_hint_saver : R.string.idle_hint), Ui.TEXT_DIM);
         int cur = Power.idleOff(c);
         for (final int m : IDLE_MIN) {
@@ -339,7 +532,7 @@ public class QuickPanel extends FrameLayout {
             R.string.accent_violet, R.string.accent_pink, R.string.accent_amber, R.string.accent_green, R.string.accent_white};
 
     private String accentName(Context c, int i) {
-        return c.getString(ACCENT_NAMES[i >= 0 && i < ACCENT_NAMES.length ? i : Ui.DEFAULT_ACCENT]);
+        return c.getString(ACCENT_NAMES[i > 0 && i < ACCENT_NAMES.length ? i : Ui.DEFAULT_ACCENT]);
     }
 
     /** Colour dot in place of the row icon. */
@@ -358,63 +551,88 @@ public class QuickPanel extends FrameLayout {
         ((LinearLayout) row).addView(dot, 0, lp);
     }
 
+    /** Colour choice: one row of swatches; the focused one shows its name, the chosen one a check. */
     private void accentPage() {
         final Context c = getContext();
-        openPage(c.getString(R.string.accent), new Runnable() { @Override public void run() {
-            morePage();
-            focusTitle(c.getString(R.string.accent));
-        } });
-        int cur = Prefs.accent(c);
-        for (int i = 1; i < Ui.ACCENTS.length; i++) addAccent(c, i, cur);
-        addAccent(c, 0, cur);
-        focusCheckedOrFirst();
+        openPage(c.getString(R.string.accent), toMain(c.getString(R.string.accent)));
+        final int cur = Prefs.accent(c) <= 0 ? Ui.DEFAULT_ACCENT : Prefs.accent(c);
+        final TextView name = Ui.text(c, accentName(c, cur), 15, Ui.TEXT, true);
+        name.setGravity(Gravity.CENTER);
+        LinearLayout rowv = new LinearLayout(c);
+        rowv.setGravity(Gravity.CENTER);
+        rowv.setPadding(0, Ui.dp(c, 18), 0, Ui.dp(c, 10));
+        View chosen = null;
+        for (int i = 1; i < Ui.ACCENTS.length; i++) {
+            final int idx = i;
+            final Swatch sw = new Swatch(c, Ui.ACCENTS[i], i == cur);
+            sw.setContentDescription(accentName(c, i));
+            sw.setOnFocusChangeListener(new OnFocusChangeListener() {
+                @Override public void onFocusChange(View v, boolean f) {
+                    sw.setFocused(f);
+                    if (f) name.setText(accentName(c, idx));
+                }
+            });
+            sw.setOnClickListener(new OnClickListener() {
+                @Override public void onClick(View v) {
+                    Prefs.setAccent(c, idx);
+                    Ui.refreshAccent(c);
+                    host.onAccentChanged();
+                    accentPage();
+                }
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(c, 44), Ui.dp(c, 44));
+            lp.leftMargin = lp.rightMargin = Ui.dp(c, 4);
+            rowv.addView(sw, lp);
+            if (i == cur) chosen = sw;
+        }
+        list.addView(rowv, new LinearLayout.LayoutParams(-1, -2));
+        list.addView(name, new LinearLayout.LayoutParams(-1, -2));
+        if (chosen != null) chosen.requestFocus();
     }
 
-    private void addAccent(final Context c, final int i, int cur) {
-        int col = i == 0 ? Ui.readable(Ui.lastBrand != 0 ? Ui.lastBrand : Ui.ACCENTS[Ui.DEFAULT_ACCENT]) : Ui.ACCENTS[i];
-        View r = action(-1, accentName(c, i), i == 0 ? c.getString(R.string.accent_dynamic_sub) : null, new Runnable() {
-            @Override public void run() {
-                Prefs.setAccent(c, i);
-                Ui.refreshAccent(c);
-                host.onAccentChanged();
-                accentPage();
+    /** A colour dot: white ring when focused, dark check when it is the current accent. */
+    static class Swatch extends View {
+        private final int color;
+        private final boolean selected;
+        private boolean focused;
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path path = new Path();
+
+        Swatch(Context c, int color, boolean selected) {
+            super(c);
+            this.color = color;
+            this.selected = selected;
+            setFocusable(true);
+            setClickable(true);
+        }
+
+        void setFocused(boolean f) { focused = f; invalidate(); }
+
+        @Override protected void onDraw(Canvas c) {
+            float w = getWidth(), h = getHeight(), d = getResources().getDisplayMetrics().density, cx = w / 2, cy = h / 2;
+            float r = Math.min(w, h) / 2 - 5 * d;
+            if (focused) {
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(2.5f * d);
+                p.setColor(Ui.TEXT);
+                c.drawCircle(cx, cy, r + 3.5f * d, p);
             }
-        });
-        leadSwatch(r, col);
-        if (i == cur) attach(checkMark(c));
-    }
-
-    private void morePage() {
-        final Context c = getContext();
-        openPage(c.getString(R.string.more_tile), null);
-        section(c.getString(R.string.launcher));
-        toggle(IconView.LABELS, c.getString(R.string.show_labels), null, Prefs.showLabels(c), new Toggle() {
-            @Override public boolean flip(boolean v) { Prefs.setShowLabels(c, v); host.onLabelsChanged(); return true; }
-        });
-        action(IconView.GRID, c.getString(R.string.edit_home), null, new Runnable() {
-            @Override public void run() { host.openPicker(); }
-        });
-        View ar = action(-1, c.getString(R.string.accent), accentName(c, Prefs.accent(c)), new Runnable() {
-            @Override public void run() { accentPage(); }
-        });
-        leadSwatch(ar, Ui.ACCENT);
-        if (Power.canWrite(c)) {
-            section(c.getString(R.string.screen_power));
-            if (!Power.savers(c).isEmpty()) action(IconView.IMAGE, c.getString(R.string.screensaver), saverText(c), new Runnable() {
-                @Override public void run() { saverPage(); }
-            });
-            action(IconView.MOON, c.getString(R.string.idle_off), idleText(c), new Runnable() {
-                @Override public void run() { idlePage(); }
-            });
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(color);
+            c.drawCircle(cx, cy, r - (focused ? 1 * d : 0), p);
+            if (selected) {
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(2.4f * d);
+                p.setStrokeCap(Paint.Cap.ROUND);
+                p.setStrokeJoin(Paint.Join.ROUND);
+                p.setColor(0xFF0B0B10);
+                path.reset();
+                path.moveTo(cx - 6 * d, cy + 0.5f * d);
+                path.lineTo(cx - 1.5f * d, cy + 5 * d);
+                path.lineTo(cx + 6.5f * d, cy - 4.5f * d);
+                c.drawPath(path, p);
+            }
         }
-        section(c.getString(R.string.system));
-        if (!Ui.stockHome(c).isEmpty() && Ui.usable(c, Ui.stockHome(c))) {
-            action(IconView.HOME, c.getString(R.string.use_stock), c.getString(R.string.use_stock_sub), new Runnable() {
-                @Override public void run() { close(); HomeKeyService.openStock(c); }
-            });
-        }
-        action(IconView.GEAR, c.getString(R.string.system_settings), null, settings(Settings.ACTION_SETTINGS));
-        if (list.getChildCount() > 3) list.getChildAt(3).requestFocus();
     }
 
     /** Idle screen-off choices in minutes; 0 = never. */
@@ -532,9 +750,11 @@ public class QuickPanel extends FrameLayout {
         View f = list.findFocus();
         if (!inPage && f != null && f.getTag(R.id.key) != null) returnKey = (String) f.getTag(R.id.key);
         parent = parentPage;
+        stopMedia();
         list.removeAllViews();
         firstRow = null;
         sv.scrollTo(0, 0);
+        arrows.hide();
         inPage = true;
         action(IconView.BACK, title, null, new Runnable() {
             @Override public void run() { back(); }
@@ -551,6 +771,7 @@ public class QuickPanel extends FrameLayout {
 
     /** @return true if a sub-page was closed (BACK consumed). */
     boolean back() {
+        if (movingKey != null) { endMove(); return true; }
         if (!inPage) return false;
         if (parent != null) { Runnable p = parent; parent = null; p.run(); return true; }
         build();
@@ -688,6 +909,7 @@ public class QuickPanel extends FrameLayout {
             }
         });
         sl.level = lvl;
+        if (firstSlider == null) firstSlider = (View) sl.getParent();
         return sl;
     }
 
@@ -737,26 +959,256 @@ public class QuickPanel extends FrameLayout {
             tp.setTextSize(Ui.dp(c, 13));
             tp.setTextAlign(Paint.Align.RIGHT);
             tp.setFontFeatureSettings("tnum");
-            setLayoutParams(new LinearLayout.LayoutParams(Ui.dp(c, 150), Ui.dp(c, 26)));
+            setLayoutParams(new LinearLayout.LayoutParams(Ui.dp(c, 200), Ui.dp(c, 26)));
         }
 
-        void set(int v) { value = v; invalidate(); }
+        void set(int v) {
+            value = v;
+            setContentDescription((v + shown) + " / " + (max + shown));
+            invalidate();
+        }
 
         @Override protected void onDraw(Canvas c) {
             float h = getHeight(), w = getWidth(), d = getResources().getDisplayMetrics().density;
-            String txt = (value + shown) + "/" + (max + shown);
-            float tw = 40 * d;
-            c.drawText(txt, w, h / 2 + 5 * d, tp);
-            float x0 = 0, x1 = w - tw - 8 * d, th = 6 * d, cy = h / 2;
+            float x0 = 8 * d, x1 = w - 8 * d, th = 6 * d, cy = h / 2;   // knob radius stays inside the view
             p.setColor(0x33FFFFFF);
             r.set(x0, cy - th / 2, x1, cy + th / 2);
             c.drawRoundRect(r, th / 2, th / 2, p);
             float frac = (value - min) / (float) Math.max(1, max - min);
             float xv = x0 + (x1 - x0) * frac;
-            p.setColor(Ui.TEXT);
+            p.setColor(Ui.ACCENT);
             r.set(x0, cy - th / 2, Math.max(x0 + th, xv), cy + th / 2);
             c.drawRoundRect(r, th / 2, th / 2, p);
             c.drawCircle(Math.max(x0 + th / 2, xv), cy, 8 * d, p);
         }
+    }
+
+    // ---------- now playing ----------
+
+    private android.media.session.MediaController media;
+    private android.media.session.MediaController.Callback mediaCb;
+    private final android.os.Handler ui = new android.os.Handler(android.os.Looper.getMainLooper());
+    private Runnable mediaTick;
+
+    /** The app currently playing (or paused) anything, if AR Home may see media sessions. */
+    private android.media.session.MediaController currentMedia() {
+        Context c = getContext();
+        try {
+            android.media.session.MediaSessionManager m = (android.media.session.MediaSessionManager) c.getSystemService(Context.MEDIA_SESSION_SERVICE);
+            android.media.session.MediaController best = null;
+            for (android.media.session.MediaController mc : m.getActiveSessions(new ComponentName(c, MediaListener.class))) {
+                if (mc.getPackageName().startsWith("com.android.bluetooth") || mc.getMetadata() == null) continue;
+                android.media.session.PlaybackState st = mc.getPlaybackState();
+                if (st == null) continue;
+                int s = st.getState();
+                if (s == android.media.session.PlaybackState.STATE_PLAYING || s == android.media.session.PlaybackState.STATE_BUFFERING) return mc;
+                if (s == android.media.session.PlaybackState.STATE_PAUSED && best == null) best = mc;
+            }
+            return best;
+        } catch (SecurityException e) {
+            return null;      // listener not allowed yet (install.sh grants it)
+        }
+    }
+
+    private static boolean playing(android.media.session.PlaybackState st) {
+        return st != null && (st.getState() == android.media.session.PlaybackState.STATE_PLAYING
+                || st.getState() == android.media.session.PlaybackState.STATE_BUFFERING);
+    }
+
+    private static long position(android.media.session.PlaybackState st) {
+        if (st == null) return 0;
+        long p = st.getPosition();
+        if (playing(st) && st.getLastPositionUpdateTime() > 0)
+            p += (long) ((android.os.SystemClock.elapsedRealtime() - st.getLastPositionUpdateTime()) * st.getPlaybackSpeed());
+        return Math.max(0, p);
+    }
+
+    private static String clock(long ms) {
+        long s = ms / 1000, h = s / 3600, m = s / 60 % 60;
+        return h > 0 ? String.format(java.util.Locale.ROOT, "%d:%02d:%02d", h, m, s % 60)
+                : String.format(java.util.Locale.ROOT, "%d:%02d", m, s % 60);
+    }
+
+    /** Small card at the top: app, title, progress and three buttons. Hidden when nothing plays. */
+    private void nowPlaying() {
+        final Context c = getContext();
+        final android.media.session.MediaController mc = currentMedia();
+        if (mc == null) return;
+        media = mc;
+        LinearLayout card = new LinearLayout(c);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(Ui.dp(c, 16), Ui.dp(c, 12), Ui.dp(c, 16), Ui.dp(c, 12));
+        card.setBackground(Ui.round(0x0FFFFFFF, Ui.dp(c, 16)));
+        final TextView app = Ui.text(c, Ui.label(c, mc.getPackageName()), 12, Ui.TEXT_DIM, true);
+        card.addView(app);
+        final TextView title = Ui.text(c, "", 16, Ui.TEXT, true);
+        title.setSingleLine(true);
+        title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        title.setPadding(0, Ui.dp(c, 4), 0, 0);
+        card.addView(title);
+        final TextView sub = Ui.text(c, "", 12.5f, Ui.TEXT_DIM, false);
+        sub.setSingleLine(true);
+        sub.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        card.addView(sub);
+        final ProgressLine bar = new ProgressLine(c);
+        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, Ui.dp(c, 4));
+        bl.topMargin = Ui.dp(c, 10);
+        card.addView(bar, bl);
+        final TextView time = Ui.text(c, "", 11.5f, Ui.TEXT_DIM, false);
+        time.setFontFeatureSettings("tnum");
+        time.setPadding(0, Ui.dp(c, 5), 0, 0);
+        card.addView(time);
+        LinearLayout btns = new LinearLayout(c);
+        btns.setGravity(Gravity.CENTER);
+        btns.setPadding(0, Ui.dp(c, 6), 0, 0);
+        final IconView rew = mediaButton(btns, IconView.REW, R.string.media_back10, new Runnable() {
+            @Override public void run() { seekBy(-10_000); }
+        });
+        final IconView pp = mediaButton(btns, IconView.PAUSE, R.string.media_play_pause, new Runnable() {
+            @Override public void run() {
+                if (media == null) return;
+                if (playing(media.getPlaybackState())) media.getTransportControls().pause();
+                else media.getTransportControls().play();
+            }
+        });
+        mediaButton(btns, IconView.FWD, R.string.media_fwd10, new Runnable() {
+            @Override public void run() { seekBy(10_000); }
+        });
+        card.addView(btns, new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-1, -2);
+        cl.topMargin = Ui.dp(c, 8);
+        list.addView(card, cl);
+
+        final Runnable refresh = new Runnable() {
+            @Override public void run() {
+                if (media == null) return;
+                android.media.MediaMetadata md = media.getMetadata();
+                android.media.session.PlaybackState st = media.getPlaybackState();
+                String t = md == null ? null : md.getString(android.media.MediaMetadata.METADATA_KEY_TITLE);
+                if (t == null && md != null) t = md.getString(android.media.MediaMetadata.METADATA_KEY_DISPLAY_TITLE);
+                String a = md == null ? null : md.getString(android.media.MediaMetadata.METADATA_KEY_ARTIST);
+                if (a == null && md != null) a = md.getString(android.media.MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE);
+                if (a == null && md != null) a = md.getString(android.media.MediaMetadata.METADATA_KEY_ALBUM);
+                title.setText(t == null ? Ui.label(c, media.getPackageName()) : t);
+                sub.setText(a == null ? "" : a);
+                sub.setVisibility(a == null || a.isEmpty() ? GONE : VISIBLE);
+                long dur = md == null ? 0 : md.getLong(android.media.MediaMetadata.METADATA_KEY_DURATION), pos = position(st);
+                bar.setVisibility(dur > 0 ? VISIBLE : GONE);
+                time.setVisibility(dur > 0 ? VISIBLE : GONE);
+                if (dur > 0) {
+                    bar.set(Math.min(1f, pos / (float) dur));
+                    time.setText(clock(Math.min(pos, dur)) + " / " + clock(dur));
+                }
+                pp.setIcon(playing(st) ? IconView.PAUSE : IconView.PLAY);
+            }
+        };
+        refresh.run();
+        mediaCb = new android.media.session.MediaController.Callback() {
+            @Override public void onPlaybackStateChanged(android.media.session.PlaybackState state) { refresh.run(); }
+            @Override public void onMetadataChanged(android.media.MediaMetadata m) { refresh.run(); }
+            @Override public void onSessionDestroyed() { stopMedia(); rebuildKeepFocusSafe(); }
+        };
+        mc.registerCallback(mediaCb, ui);
+        mediaTick = new Runnable() {
+            @Override public void run() { refresh.run(); ui.postDelayed(this, 1000); }
+        };
+        ui.postDelayed(mediaTick, 1000);
+    }
+
+    private void rebuildKeepFocusSafe() { if (open && !inPage) build(); if (open && firstRow != null && list.findFocus() == null) firstRow.requestFocus(); }
+
+    private void seekBy(long d) {
+        if (media == null) return;
+        android.media.session.PlaybackState st = media.getPlaybackState();
+        long acts = st == null ? 0 : st.getActions();
+        if ((acts & android.media.session.PlaybackState.ACTION_SEEK_TO) != 0) {
+            long dur = media.getMetadata() == null ? 0 : media.getMetadata().getLong(android.media.MediaMetadata.METADATA_KEY_DURATION);
+            long to = Math.max(0, position(st) + d);
+            if (dur > 0) to = Math.min(to, dur - 1000);
+            media.getTransportControls().seekTo(to);
+        } else if (d < 0) media.getTransportControls().rewind();
+        else media.getTransportControls().fastForward();
+    }
+
+    private IconView mediaButton(LinearLayout parent, int icon, int desc, final Runnable r) {
+        final Context c = getContext();
+        final FrameLayout b = new FrameLayout(c);
+        b.setFocusable(true);
+        b.setClickable(true);
+        b.setContentDescription(c.getString(desc));
+        final IconView iv = new IconView(c, icon);
+        iv.setColor(Ui.TEXT);
+        b.addView(iv, new FrameLayout.LayoutParams(Ui.dp(c, 24), Ui.dp(c, 24), Gravity.CENTER));
+        b.setBackground(Ui.round(Color.TRANSPARENT, Ui.dp(c, 22)));
+        b.setOnFocusChangeListener(new OnFocusChangeListener() {
+            @Override public void onFocusChange(View v, boolean f) { b.setBackground(Ui.round(f ? Ui.ROW_FOCUS : Color.TRANSPARENT, Ui.dp(c, 22))); }
+        });
+        b.setOnClickListener(new OnClickListener() { @Override public void onClick(View v) { r.run(); } });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(c, 64), Ui.dp(c, 44));
+        lp.leftMargin = lp.rightMargin = Ui.dp(c, 6);
+        parent.addView(b, lp);
+        return iv;
+    }
+
+    private void stopMedia() {
+        if (media != null && mediaCb != null) try { media.unregisterCallback(mediaCb); } catch (Exception ignored) {}
+        media = null;
+        mediaCb = null;
+        if (mediaTick != null) ui.removeCallbacks(mediaTick);
+        mediaTick = null;
+    }
+
+    static class ProgressLine extends View {
+        private float f;
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF r = new RectF();
+        ProgressLine(Context c) { super(c); }
+        void set(float v) { f = v; invalidate(); }
+        @Override protected void onDraw(Canvas c) {
+            float h = getHeight(), w = getWidth();
+            p.setColor(0x33FFFFFF);
+            r.set(0, 0, w, h);
+            c.drawRoundRect(r, h / 2, h / 2, p);
+            p.setColor(Ui.TEXT);
+            r.set(0, 0, Math.max(h, w * f), h);
+            c.drawRoundRect(r, h / 2, h / 2, p);
+        }
+    }
+
+    // ---------- app content (Watch next + channels from TvProvider) ----------
+
+    /** Opened from Home: hold an app → "Continue watching". */
+    void openContent(String pkg) {
+        if (!open) host.openPanelForPage();
+        contentPage(pkg);
+    }
+
+    private void contentPage(final String pkg) {
+        final Context c = getContext();
+        openPage(Ui.label(c, pkg), null);
+        View first = null;
+        List<TvContent.Section> secs = TvContent.forPackage(c, pkg);
+        if (secs.isEmpty()) hint(c.getString(R.string.cw_empty), Ui.TEXT_DIM);
+        for (TvContent.Section sec : secs) {
+            section(sec.name == null ? c.getString(R.string.continue_watching) : sec.name);
+            for (final TvContent.Entry e : sec.entries) {
+                String sub = e.subtitle == null ? "" : e.subtitle;
+                long left = e.durationMs - e.positionMs;
+                if (e.positionMs > 0 && e.durationMs > 0 && left > 60_000) {
+                    String l = c.getString(R.string.cw_left, HomeActivity.duration(c, (int) (left / 60_000)));
+                    sub = sub.isEmpty() ? l : sub + "  ·  " + l;
+                }
+                View r = action(IconView.PLAY, e.title, sub.isEmpty() ? null : sub, new Runnable() {
+                    @Override public void run() { close(); TvContent.open(c, e); }
+                });
+                if (first == null) first = r;
+            }
+        }
+        if (first != null) first.requestFocus(); else list.getChildAt(0).requestFocus();
+    }
+
+    private TextView hintView(String s, int color) {
+        hint(s, color);
+        return (TextView) list.getChildAt(list.getChildCount() - 1);
     }
 }

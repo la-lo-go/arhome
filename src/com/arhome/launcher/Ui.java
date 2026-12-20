@@ -31,16 +31,14 @@ final class Ui {
     /** Current accent (status highlights, active tiles, switches, checks). Refreshed by {@link #refreshAccent}. */
     static int ACCENT = 0xFF5CD3F2;
 
-    /** Accent palette; index 0 (dynamic) follows the brand colour of the last app focused on Home. */
+    /** Accent palette (index 0 was a "dynamic" accent, now unused: it falls back to the default). */
     static final int[] ACCENTS = {0, 0xFF5CD3F2, 0xFF7AA7FF, 0xFFB794FF, 0xFFFF86BF, 0xFFFFB454, 0xFF6EE7A8, 0xFFE8E8EC};
     static final int DEFAULT_ACCENT = 1;
-    /** Brand colour of the last app focused on Home (for the dynamic accent). */
-    static int lastBrand = 0;
 
     static void refreshAccent(Context c) {
         int i = Prefs.accent(c);
-        if (i < 0 || i >= ACCENTS.length) i = DEFAULT_ACCENT;
-        ACCENT = i == 0 ? readable(lastBrand != 0 ? lastBrand : ACCENTS[DEFAULT_ACCENT]) : ACCENTS[i];
+        if (i <= 0 || i >= ACCENTS.length) i = DEFAULT_ACCENT;
+        ACCENT = ACCENTS[i];
     }
 
     /** Lighten a brand colour until it reads well as text/icon colour on the dark panel. */

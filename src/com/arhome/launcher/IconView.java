@@ -8,9 +8,12 @@ import android.view.View;
 public class IconView extends View {
     static final int SUN = 0, SPEAKER = 1, EYE = 2, MOON = 3, WIFI = 4, BT = 5, LABELS = 6, GRID = 7,
             GEAR = 8, TIMER = 9, POWER = 10, HELP = 11, PLUS = 12, BATTERY = 13, HEADPHONES = 14,
-            CHECK = 15, BACK = 16, OPEN = 17, MINUS = 18, INFO = 19, HOME = 20, IMAGE = 21;
+            CHECK = 15, BACK = 16, OPEN = 17, MINUS = 18, INFO = 19, HOME = 20, IMAGE = 21,
+            PLAY = 22, PAUSE = 23, REW = 24, FWD = 25, LINK = 26;
 
-    private final int type;
+    private int type;
+
+    void setIcon(int t) { if (t != type) { type = t; invalidate(); } }
     private int color = Ui.TEXT;
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF r = new RectF();
@@ -177,6 +180,37 @@ public class IconView extends View {
                 path.lineTo(cx + 5 * u, cy); path.lineTo(cx + 10 * u, cy + 5 * u);
                 c.drawPath(path, p);
                 c.drawCircle(cx + 5 * u, cy - 4 * u, 1.6f * u, p);
+                break;
+            case PLAY:
+                p.setStyle(Paint.Style.FILL);
+                path.reset();
+                path.moveTo(cx - 5 * u, cy - 8 * u); path.lineTo(cx + 8 * u, cy); path.lineTo(cx - 5 * u, cy + 8 * u); path.close();
+                c.drawPath(path, p);
+                break;
+            case PAUSE:
+                p.setStyle(Paint.Style.FILL);
+                r.set(cx - 7 * u, cy - 8 * u, cx - 2.5f * u, cy + 8 * u); c.drawRoundRect(r, 1.2f * u, 1.2f * u, p);
+                r.set(cx + 2.5f * u, cy - 8 * u, cx + 7 * u, cy + 8 * u); c.drawRoundRect(r, 1.2f * u, 1.2f * u, p);
+                break;
+            case REW:
+            case FWD: {
+                // circular arrow with "10"
+                float dir = type == FWD ? 1 : -1;
+                r.set(cx - 8.5f * u, cy - 8.5f * u, cx + 8.5f * u, cy + 8.5f * u);
+                c.drawArc(r, type == FWD ? -60 : -120, dir * 300, false, p);
+                float ax = cx + dir * 4.2f * u, ay = cy - 7.4f * u;
+                c.drawLine(ax, ay, ax - dir * 3.2f * u, ay - 2.6f * u, p);
+                c.drawLine(ax, ay, ax - dir * 3.4f * u, ay + 2.4f * u, p);
+                p.setStyle(Paint.Style.FILL);
+                p.setTextSize(7.5f * u);
+                p.setTextAlign(Paint.Align.CENTER);
+                p.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+                c.drawText("10", cx, cy + 2.8f * u, p);
+                break;
+            }
+            case LINK:
+                r.set(cx - 10 * u, cy - 4 * u, cx + 1 * u, cy + 4 * u); c.drawRoundRect(r, 4 * u, 4 * u, p);
+                r.set(cx - 1 * u, cy - 4 * u, cx + 10 * u, cy + 4 * u); c.drawRoundRect(r, 4 * u, 4 * u, p);
                 break;
             case BATTERY:
                 r.set(cx - 9 * u, cy - 5 * u, cx + 7 * u, cy + 5 * u);
