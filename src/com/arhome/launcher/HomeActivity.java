@@ -191,7 +191,7 @@ public class HomeActivity extends Activity {
         scrim.setVisibility(View.GONE);
         root.addView(scrim, new FrameLayout.LayoutParams(-1, -1));
         panel = new QuickPanel(this);
-        FrameLayout.LayoutParams pl = new FrameLayout.LayoutParams(panel.panelWidth(), -1, Gravity.END);
+        FrameLayout.LayoutParams pl = new FrameLayout.LayoutParams(panel.panelWidth(), -2, Gravity.END | Gravity.CENTER_VERTICAL);
         int pm = QuickPanel.margin(this);   // floating, away from the soft edges of the glasses' image
         pl.setMargins(0, pm, pm + Ui.dp(this, 12), pm);
         root.addView(panel, pl);
@@ -593,8 +593,18 @@ public class HomeActivity extends Activity {
         return getString(R.string.connected) + "  ·  " + getString(q[Math.min(4, lastWifi)]);
     }
 
+    boolean wifiOn() { return lastEth || lastWifi >= 0; }
+
+    String wifiShort() {
+        if (lastEth) return getString(R.string.ethernet);
+        if (lastWifi < 0) return getString(R.string.disconnected);
+        int[] q = {R.string.signal_weak, R.string.signal_weak, R.string.signal_fair, R.string.signal_good, R.string.signal_excellent};
+        return getString(q[Math.min(4, lastWifi)]);
+    }
+
     static String duration(Context c, int minutes) {
-        return minutes >= 60 ? c.getString(R.string.hours_minutes, minutes / 60, minutes % 60) : c.getString(R.string.minutes, minutes);
+        if (minutes < 60) return c.getString(R.string.minutes, minutes);
+        return minutes % 60 == 0 ? c.getString(R.string.hours, minutes / 60) : c.getString(R.string.hours_minutes, minutes / 60, minutes % 60);
     }
 
     // ------------------------------------------------------------------ status

@@ -37,7 +37,8 @@
     <string name="on">Activado</string>
     <string name="off">Desactivado</string>
     <string name="quick_settings">Ajustes rápidos</string>
-    <string name="hours_minutes">%1$d h %2$02d min</string>
+    <string name="hours_minutes">%1$d h %2$d min</string>
+    <string name="hours">%1$d h</string>
     <string name="minutes">%1$d min</string>
     <string name="sleep_timer">Temporizador de apagado</string>
     <string name="sleep_in">Se apaga en %1$s</string>
@@ -86,4 +87,16 @@
     <string name="saver_now">Ver ahora</string>
     <string name="saver_now_sub">Empieza a los pocos segundos de soltar el mando</string>
     <string name="saver_now_toast">Suelta el mando: el salvapantallas empieza en unos 10 segundos</string>
+    <string name="bt_tile_sub">Dispositivos</string>
+    <string name="timer_tile">Temporizador</string>
+    <string name="quiet_tile">Modo silencioso</string>
+    <string name="power_tile">Apagar</string>
+    <string name="power_tile_sub">Ahora</string>
+    <string name="settings_tile">Ajustes</string>
+    <string name="settings_tile_sub">Sistema</string>
+    <string name="more_tile">Más</string>
+    <string name="more_tile_sub">Inicio y energía</string>
+    <string name="tiles_hint">Mantén OK en una casilla para ver más opciones</string>
+    <string name="idle_hint">Apaga la pantalla cuando dejas de usarla. Las apps de vídeo la mantienen encendida mientras reproducen.</string>
+    <string name="idle_hint_saver">Primero sale el salvapantallas y después se apaga. Las apps de vídeo la mantienen encendida mientras reproducen.</string>
 </resources>

@@ -38,7 +38,8 @@
     <string name="on">On</string>
     <string name="off">Off</string>
     <string name="quick_settings">Quick settings</string>
-    <string name="hours_minutes">%1$d h %2$02d min</string>
+    <string name="hours_minutes">%1$d h %2$d min</string>
+    <string name="hours">%1$d h</string>
     <string name="minutes">%1$d min</string>
     <string name="sleep_timer">Turn-off timer</string>
     <string name="sleep_in">Turns off in %1$s</string>
@@ -87,4 +88,16 @@
     <string name="saver_now">Start now</string>
     <string name="saver_now_sub">Starts after a few seconds without touching the remote</string>
     <string name="saver_now_toast">Put the remote down: the screensaver starts in about 10 seconds</string>
+    <string name="bt_tile_sub">Devices</string>
+    <string name="timer_tile">Timer</string>
+    <string name="quiet_tile">Quiet mode</string>
+    <string name="power_tile">Turn off</string>
+    <string name="power_tile_sub">Now</string>
+    <string name="settings_tile">Settings</string>
+    <string name="settings_tile_sub">System</string>
+    <string name="more_tile">More</string>
+    <string name="more_tile_sub">Home, auto-off</string>
+    <string name="tiles_hint">Hold OK on a tile for more options</string>
+    <string name="idle_hint">Turns the screen off when you stop using it. Video apps keep it on while playing.</string>
+    <string name="idle_hint_saver">The screensaver shows first, then the screen turns off. Video apps keep it on while playing.</string>
 </resources>

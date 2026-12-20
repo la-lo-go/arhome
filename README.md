@@ -13,12 +13,14 @@ A minimal, ad-free home screen for **Google TV**, designed for **AR glasses** �
   subtle brand-coloured glow behind the focused app.
 - **Status**: clock, Wi-Fi and battery with charging indicator. On the Pocket TV the real pack battery is read
   from the vendor MCU (`Settings.Global battery` / `battery_discharging`), because Android reports a fake 50 %.
-- **Quick settings panel** (the status button, top right):
-  - RayNeo glasses (only shown when detected): brightness and quiet mode.
-  - Sound: media volume (follows the remote) and an **audio output** page (active output, switch output, pair Bluetooth headphones).
-  - Wi-Fi, Bluetooth, show/hide app names, edit Home apps.
-  - Screen and power: **screensaver** (Google Ambient with Google Photos, art and nature, or any installed one; start now, start delay, photo settings), **turn-off timer** (20 min – 2 h), **auto turn-off**, **turn off now**.
-  - System: **use Google TV Home** (hands HOME back to the stock launcher; open AR Home from the apps row to switch back), system settings.
+- **Quick settings panel** (the status button, top right), a mix of Google TV's tile panel and what works on glasses:
+  - Brightness of the RayNeo glasses (only when detected) and media volume as sliders at the top.
+  - A 3×3 grid of tiles that fits without scrolling and stays in the sharp centre of the image:
+    **Screensaver** (press = start now), **Wi-Fi**, **Bluetooth**, **Audio output** (switch output, pair headphones),
+    **Timer** (turn off after 20 min – 2 h), **Quiet mode** (glasses), **Turn off**, **Settings** and **More**.
+  - Tiles with ••• have more options: hold OK (or press MENU).
+  - **More**: show/hide app names, edit Home apps, screensaver options, **auto turn-off**, **use Google TV Home**
+    (hands HOME back to the stock launcher; open AR Home from the apps row to switch back).
 - **Reorder like Google TV**: hold OK on an app → move it with ◀ ▶, remove it or open its app info.
 - **All apps**: hold OK on any app → open, add to / remove from Home, app info.
 - English and Spanish.
@@ -63,10 +65,11 @@ Pantalla de inicio minimalista y sin anuncios para **Google TV**, pensada para *
 - Solo tus apps, en una fila (vacía al principio: pulsa **+** para elegirlas).
 - Diseño para gafas: fondo negro (transparente en las gafas), sin bloques blancos, textos legibles.
 - Hora, Wi-Fi y batería real del pack (con indicador de carga).
-- Panel de ajustes rápidos: brillo y modo silencioso de las gafas RayNeo (solo si se detectan), volumen,
-  salida de audio (cambiar salida, emparejar auriculares), Wi-Fi, Bluetooth, mostrar nombres, editar apps,
-  pantalla y energía (salvapantallas Ambient de Google con Google Fotos/arte/naturaleza y «Ver ahora», temporizador de apagado,
-  apagado automático, apagar ahora) y sistema (**usar el inicio de Google TV**: para volver, abre AR Home desde la fila de apps).
+- Panel de ajustes rápidos, mezcla del panel de casillas de Google TV y lo que funciona en unas gafas: brillo de las gafas
+  (si se detectan) y volumen arriba, y una cuadrícula de 3×3 casillas que cabe sin desplazarse: **Salvapantallas** (pulsar = verlo ya),
+  **Wi-Fi**, **Bluetooth**, **Salida de audio**, **Temporizador** (20 min – 2 h), **Modo silencioso**, **Apagar**, **Ajustes** y **Más**.
+  Las casillas con ••• tienen más opciones: mantén pulsado OK (o MENÚ). En **Más**: nombres de apps, editar apps, salvapantallas,
+  **apagado automático** y **usar el inicio de Google TV** (para volver, abre AR Home desde la fila de apps).
 - Mantén pulsado OK en una app del inicio para moverla con ◀ ▶ (como en Google TV) o quitarla.
 - En "Todas las apps", mantén pulsado OK para añadir/quitar del inicio o ver la información de la app.
 

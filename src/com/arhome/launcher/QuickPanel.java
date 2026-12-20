@@ -40,7 +40,8 @@ public class QuickPanel extends FrameLayout {
     private final LinearLayout list;
     private final ScrollView sv;
     private boolean inPage;
-    private int returnFocus = -1;
+    private String returnKey;
+    private Runnable parent;   // page to return to on BACK (null = main page)
     private final int width;
     private boolean open;
     private View firstRow;
@@ -48,7 +49,7 @@ public class QuickPanel extends FrameLayout {
     QuickPanel(HomeActivity a) {
         super(a);
         host = a;
-        width = Ui.dp(a, 400);
+        width = Ui.dp(a, 456);
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(0xFF141419); // opaque: cards must not show through
         float r = Ui.dp(a, 24);
@@ -115,90 +116,244 @@ public class QuickPanel extends FrameLayout {
         host.onPanelClosed();
     }
 
-    /** Rebuild rows (cheap) so values are always fresh. */
+    /**
+     * Main page: like Google TV's panel (a grid of tiles, one press = the main action, nothing to scroll)
+     * tuned for glasses: the two sliders people touch most go first, tiles are big and stay in the
+     * centre of the image, and every option lives in the tile's own sub-page instead of a long list.
+     */
     void build() {
         list.removeAllViews();
         firstRow = null;
-        final Context c = getContext();
-
         inPage = false;
+        parent = null;
         sv.scrollTo(0, 0);
+        final Context c = getContext();
+        final boolean glasses = Glasses.present(c), gw = glasses && Glasses.canWrite(c);
 
-        // ---- glasses ----
-        if (Glasses.present(c)) {
-            section(Glasses.model(c));
-            if (Glasses.canWrite(c)) {
-                // glass_luminance is a 0-based level index (0..lv_num-1); shown 1-based
-                final int lv = Math.max(1, Glasses.get(c, Glasses.BRIGHTNESS_MAX, 12));
-                slider(IconView.SUN, R.string.brightness, 0, lv - 1, 1, new Level() {
-                    @Override public int get() { return Math.min(lv - 1, Glasses.get(c, Glasses.BRIGHTNESS, 0)); }
-                    @Override public boolean set(int v) { return Glasses.set(c, Glasses.BRIGHTNESS, v); }
-                });
-                if (Glasses.get(c, Glasses.QUIET_SUPPORTED, 0) == 1)
-                    toggle(IconView.MOON, c.getString(R.string.quiet_mode), c.getString(R.string.quiet_mode_sub),
-                            Glasses.get(c, Glasses.QUIET, 0) == 1, new Toggle() {
-                                @Override public boolean flip(boolean v) { return Glasses.set(c, Glasses.QUIET, v ? 1 : 0); }
-                            });
-            } else {
-                hint(c.getString(R.string.needs_grant));
-            }
+        // ---- sliders ----
+        if (glasses) section(Glasses.model(c));
+        if (gw) {
+            // glass_luminance is a 0-based level index (0..lv_num-1); shown 1-based
+            final int lv = Math.max(1, Glasses.get(c, Glasses.BRIGHTNESS_MAX, 12));
+            slider(IconView.SUN, R.string.brightness, 0, lv - 1, 1, new Level() {
+                @Override public int get() { return Math.min(lv - 1, Glasses.get(c, Glasses.BRIGHTNESS, 0)); }
+                @Override public boolean set(int v) { return Glasses.set(c, Glasses.BRIGHTNESS, v); }
+            });
         }
-
-        // ---- sound (the real media volume: works for glasses, HDMI and Bluetooth alike) ----
-        section(c.getString(R.string.sound));
         final AudioManager am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
         volumeSlider = slider(IconView.SPEAKER, R.string.volume, 0, am.getStreamMaxVolume(AudioManager.STREAM_MUSIC), 0, new Level() {
             @Override public int get() { return am.getStreamVolume(AudioManager.STREAM_MUSIC); }
             @Override public boolean set(int v) { am.setStreamVolume(AudioManager.STREAM_MUSIC, v, 0); return true; }
         });
-        View out = action(IconView.HEADPHONES, c.getString(R.string.audio_output), Audio.currentOutput(c), null);
-        out.setOnClickListener(new OnClickListener() {
-            @Override public void onClick(View v) { audioPage(); }
-        });
+        if (glasses && !gw) hint(c.getString(R.string.needs_grant));
 
-        // ---- connection ----
-        section(c.getString(R.string.connection));
-        action(IconView.WIFI, c.getString(R.string.wifi), host.wifiSummary(), settings(Settings.ACTION_WIFI_SETTINGS));
-        action(IconView.BT, c.getString(R.string.bluetooth), c.getString(R.string.bluetooth_sub), new Runnable() {
-            @Override public void run() { Audio.openAccessories(c, false); }
-        });
-
-        // ---- home screen ----
-        // ---- screen & power ----
-        boolean saver = Power.canWrite(c) && !Power.savers(c).isEmpty();
-        if (saver || SleepReceiver.available(c) || Power.canWrite(c)) section(c.getString(R.string.screen_power));
-        if (saver) {
-            action(IconView.IMAGE, c.getString(R.string.screensaver), saverText(c), new Runnable() {
-                @Override public void run() { saverPage(); }
-            });
+        // ---- tiles ----
+        List<View> tiles = new java.util.ArrayList<>();
+        if (Power.canWrite(c) && !Power.savers(c).isEmpty()) {
+            final boolean on = Power.saverEnabled(c);
+            tiles.add(tile("saver", IconView.IMAGE, c.getString(R.string.screensaver),
+                    on ? saverName(c) : c.getString(R.string.off), on,
+                    new Runnable() { @Override public void run() {
+                        if (!Power.saverEnabled(c)) { saverPage(); return; }
+                        close();
+                        Power.startSaverSoon(c);
+                        android.widget.Toast.makeText(c, R.string.saver_now_toast, android.widget.Toast.LENGTH_LONG).show();
+                    } },
+                    new Runnable() { @Override public void run() { saverPage(); } }));
+        }
+        tiles.add(tile("wifi", IconView.WIFI, c.getString(R.string.wifi), host.wifiShort(), host.wifiOn(),
+                settings(Settings.ACTION_WIFI_SETTINGS), null));
+        tiles.add(tile("bt", IconView.BT, c.getString(R.string.bluetooth), c.getString(R.string.bt_tile_sub), false,
+                new Runnable() { @Override public void run() { Audio.openAccessories(c, false); } },
+                new Runnable() { @Override public void run() { Audio.openAccessories(c, true); } }));
+        tiles.add(tile("audio", IconView.HEADPHONES, c.getString(R.string.audio_output), Audio.currentOutput(c), false,
+                new Runnable() { @Override public void run() { audioPage(); } }, null));
+        if (SleepReceiver.available(c)) {
+            int left = SleepReceiver.minutesLeft(c);
+            tiles.add(tile("timer", IconView.TIMER, c.getString(R.string.timer_tile),
+                    left > 0 ? HomeActivity.duration(c, left) : c.getString(R.string.off), left > 0,
+                    new Runnable() { @Override public void run() { timerPage(); } }, null));
+        }
+        if (gw && Glasses.get(c, Glasses.QUIET_SUPPORTED, 0) == 1) {
+            final boolean q = Glasses.get(c, Glasses.QUIET, 0) == 1;
+            tiles.add(tile("quiet", IconView.MOON, c.getString(R.string.quiet_tile), c.getString(q ? R.string.on : R.string.off), q,
+                    new Runnable() { @Override public void run() {
+                        Glasses.set(c, Glasses.QUIET, q ? 0 : 1);
+                        rebuildKeepFocus("quiet");
+                    } }, null));
         }
         if (SleepReceiver.available(c)) {
-            final View timer = action(IconView.TIMER, c.getString(R.string.sleep_timer), timerText(c), null);
-            timer.setOnClickListener(new OnClickListener() {
-                @Override public void onClick(View v) {
-                    int left = SleepReceiver.minutesLeft(c), next = 0;
-                    for (int m : SleepReceiver.OPTIONS_MIN) if (m > left) { next = m; break; }
-                    SleepReceiver.schedule(c, next);
-                    ((TextView) timer.getTag()).setText(timerText(c));
+            tiles.add(tile("power", IconView.POWER, c.getString(R.string.power_tile), c.getString(R.string.power_tile_sub), false,
+                    new Runnable() { @Override public void run() { close(); SleepReceiver.sleepNow(c); } },
+                    new Runnable() { @Override public void run() { timerPage(); } }));
+        }
+        tiles.add(tile("settings", IconView.GEAR, c.getString(R.string.settings_tile), c.getString(R.string.settings_tile_sub), false,
+                settings(Settings.ACTION_SETTINGS), null));
+        tiles.add(tile("more", IconView.GRID, c.getString(R.string.more_tile), c.getString(R.string.more_tile_sub), false,
+                new Runnable() { @Override public void run() { morePage(); } }, null));
+        grid(tiles, 3);
+    }
+
+    // ---------- tiles ----------
+
+    /** A Google-TV-style tile: icon, title and state; press = main action, hold OK / MENU = options. */
+    private View tile(String key, int icon, String title, String sub, final boolean active, final Runnable click, final Runnable hold) {
+        final Context c = getContext();
+        final LinearLayout t = new LinearLayout(c);
+        t.setOrientation(LinearLayout.VERTICAL);
+        t.setPadding(Ui.dp(c, 12), Ui.dp(c, 11), Ui.dp(c, 8), Ui.dp(c, 9));
+        t.setMinimumHeight(Ui.dp(c, 84));
+        t.setFocusable(true);
+        t.setClickable(true);
+        t.setTag(R.id.key, key);
+        t.setContentDescription(title + ", " + sub + (hold != null ? ". " + c.getString(R.string.tiles_hint) : ""));
+        final IconView iv = new IconView(c, icon);
+        iv.setColor(active ? Ui.ACCENT : Ui.TEXT_DIM);
+        LinearLayout top = new LinearLayout(c);
+        top.setOrientation(LinearLayout.HORIZONTAL);
+        top.addView(iv, new LinearLayout.LayoutParams(Ui.dp(c, 24), Ui.dp(c, 24)));
+        if (hold != null) {
+            // three dots: "hold OK for more" without a line of help text
+            top.addView(new View(c), new LinearLayout.LayoutParams(0, 1, 1));
+            TextView dots = Ui.text(c, "\u2022\u2022\u2022", 9, 0x80FFFFFF, false);
+            dots.setLetterSpacing(0.15f);
+            top.addView(dots, new LinearLayout.LayoutParams(-2, -2));
+        }
+        t.addView(top, new LinearLayout.LayoutParams(-1, -2));
+        final TextView tt = Ui.text(c, title, 14, Ui.TEXT, true);
+        tt.setSingleLine(true);
+        tt.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        tt.setPadding(0, Ui.dp(c, 8), 0, 0);
+        t.addView(tt);
+        final TextView st = Ui.text(c, sub, 12, active ? Ui.ACCENT : Ui.TEXT_DIM, false);
+        st.setSingleLine(true);
+        st.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        t.addView(st);
+        final int idle = active ? 0x1F4ADE80 : 0x0FFFFFFF;
+        t.setBackground(Ui.round(idle, Ui.dp(c, 16)));
+        t.setOnFocusChangeListener(new OnFocusChangeListener() {
+            @Override public void onFocusChange(View v, boolean f) {
+                GradientDrawable bg = Ui.round(f ? 0x33FFFFFF : idle, Ui.dp(c, 16));
+                if (f) bg.setStroke(Ui.dp(c, 2), Ui.TEXT);
+                t.setBackground(bg);
+                iv.setColor(f ? Ui.TEXT : (active ? Ui.ACCENT : Ui.TEXT_DIM));
+            }
+        });
+        t.setOnClickListener(new OnClickListener() {
+            @Override public void onClick(View v) { click.run(); }
+        });
+        if (hold != null) {
+            t.setOnLongClickListener(new OnLongClickListener() {
+                @Override public boolean onLongClick(View v) { hold.run(); return true; }
+            });
+            t.setOnKeyListener(new OnKeyListener() {
+                @Override public boolean onKey(View v, int code, KeyEvent e) {
+                    if (code == KeyEvent.KEYCODE_MENU && e.getAction() == KeyEvent.ACTION_UP) { hold.run(); return true; }
+                    return false;
                 }
             });
         }
-        if (Power.canWrite(c)) {
-            final View idle = action(IconView.MOON, c.getString(R.string.idle_off), idleText(c), null);
-            idle.setOnClickListener(new OnClickListener() {
-                @Override public void onClick(View v) {
-                    Power.setIdleOff(c, next(IDLE_MIN, Power.idleOff(c)));
-                    ((TextView) idle.getTag()).setText(idleText(c));
-                }
+        return t;
+    }
+
+    private void grid(List<View> tiles, int cols) {
+        Context c = getContext();
+        int gap = Ui.dp(c, 8);
+        for (int i = 0; i < tiles.size(); i += cols) {
+            LinearLayout r = new LinearLayout(c);
+            r.setOrientation(LinearLayout.HORIZONTAL);
+            for (int j = 0; j < cols; j++) {
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -1, 1);
+                if (j > 0) lp.leftMargin = gap;
+                if (i + j < tiles.size()) r.addView(tiles.get(i + j), lp);
+                else r.addView(new View(c), lp);
+            }
+            LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, -2);
+            rl.topMargin = i == 0 ? Ui.dp(c, 10) : gap;
+            list.addView(r, rl);
+        }
+    }
+
+    private void rebuildKeepFocus(String key) {
+        build();
+        View v = findKey(key);
+        if (v != null) v.requestFocus();
+    }
+
+    private View findKey(String key) {
+        java.util.ArrayList<View> all = new java.util.ArrayList<>();
+        list.addFocusables(all, View.FOCUS_DOWN);
+        for (View v : all) if (key.equals(v.getTag(R.id.key))) return v;
+        return null;
+    }
+
+    /** Focus the row whose title is {@code title} (used when coming back from a nested page). */
+    private void focusTitle(String title) {
+        java.util.ArrayList<View> all = new java.util.ArrayList<>();
+        list.addFocusables(all, View.FOCUS_DOWN);
+        for (View v : all) if (hasText(v, title)) { v.requestFocus(); return; }
+    }
+
+    private static boolean hasText(View v, String t) {
+        if (v instanceof TextView) return t.contentEquals(((TextView) v).getText());
+        if (v instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g = (android.view.ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) if (hasText(g.getChildAt(i), t)) return true;
+        }
+        return false;
+    }
+
+    private String saverName(Context c) {
+        ComponentName cur = Power.saver(c);
+        for (ServiceInfo si : Power.savers(c))
+            if (cur != null && cur.getPackageName().equals(si.packageName) && cur.getClassName().equals(si.name)) return Power.saverName(c, si);
+        return c.getString(R.string.on);
+    }
+
+    // ---------- option pages ----------
+
+    private static final int[] TIMER_MIN = {0, 20, 30, 45, 60, 90, 120};
+
+    private void timerPage() {
+        final Context c = getContext();
+        openPage(c.getString(R.string.sleep_timer), null);
+        int left = SleepReceiver.minutesLeft(c);
+        if (left > 0) hint(c.getString(R.string.sleep_in, HomeActivity.duration(c, left)), Ui.ACCENT);
+        for (final int m : TIMER_MIN) {
+            action(m == 0 ? IconView.POWER : IconView.TIMER, m == 0 ? c.getString(R.string.off) : HomeActivity.duration(c, m), null, new Runnable() {
+                @Override public void run() { SleepReceiver.schedule(c, m); timerPage(); }
             });
+            if (m == 0 && left <= 0) attach(checkMark(c));
         }
         if (SleepReceiver.available(c)) {
+            section(c.getString(R.string.power_tile));
             action(IconView.POWER, c.getString(R.string.sleep_now), c.getString(R.string.sleep_now_sub), new Runnable() {
                 @Override public void run() { close(); SleepReceiver.sleepNow(c); }
             });
         }
+        focusCheckedOrFirst();
+    }
 
-        // ---- home screen ----
+    private void idlePage() {
+        final Context c = getContext();
+        openPage(c.getString(R.string.idle_off), new Runnable() { @Override public void run() {
+            morePage();
+            focusTitle(c.getString(R.string.idle_off));
+        } });
+        hint(c.getString(Power.saverEnabled(c) ? R.string.idle_hint_saver : R.string.idle_hint), Ui.TEXT_DIM);
+        int cur = Power.idleOff(c);
+        for (final int m : IDLE_MIN) {
+            action(m == 0 ? IconView.POWER : IconView.MOON,
+                    m == 0 ? c.getString(R.string.never) : c.getString(R.string.idle_after, HomeActivity.duration(c, m)), null,
+                    new Runnable() { @Override public void run() { Power.setIdleOff(c, m); idlePage(); } });
+            if (m == cur) attach(checkMark(c));
+        }
+        focusCheckedOrFirst();
+    }
+
+    private void morePage() {
+        final Context c = getContext();
+        openPage(c.getString(R.string.more_tile), null);
         section(c.getString(R.string.launcher));
         toggle(IconView.LABELS, c.getString(R.string.show_labels), null, Prefs.showLabels(c), new Toggle() {
             @Override public boolean flip(boolean v) { Prefs.setShowLabels(c, v); host.onLabelsChanged(); return true; }
@@ -206,8 +361,15 @@ public class QuickPanel extends FrameLayout {
         action(IconView.GRID, c.getString(R.string.edit_home), null, new Runnable() {
             @Override public void run() { host.openPicker(); }
         });
-
-        // ---- system ----
+        if (Power.canWrite(c)) {
+            section(c.getString(R.string.screen_power));
+            if (!Power.savers(c).isEmpty()) action(IconView.IMAGE, c.getString(R.string.screensaver), saverText(c), new Runnable() {
+                @Override public void run() { saverPage(); }
+            });
+            action(IconView.MOON, c.getString(R.string.idle_off), idleText(c), new Runnable() {
+                @Override public void run() { idlePage(); }
+            });
+        }
         section(c.getString(R.string.system));
         if (!Ui.stockHome(c).isEmpty() && Ui.usable(c, Ui.stockHome(c))) {
             action(IconView.HOME, c.getString(R.string.use_stock), c.getString(R.string.use_stock_sub), new Runnable() {
@@ -215,6 +377,7 @@ public class QuickPanel extends FrameLayout {
             });
         }
         action(IconView.GEAR, c.getString(R.string.system_settings), null, settings(Settings.ACTION_SETTINGS));
+        if (list.getChildCount() > 3) list.getChildAt(3).requestFocus();
     }
 
     /** Idle screen-off choices in minutes; 0 = never. */
@@ -244,7 +407,7 @@ public class QuickPanel extends FrameLayout {
 
     private void saverPage() {
         final Context c = getContext();
-        openPage(c.getString(R.string.screensaver));
+        openPage(c.getString(R.string.screensaver), null);
         ComponentName cur = Power.saverEnabled(c) ? Power.saver(c) : null;
         View check = cur == null ? checkMark(c) : null;
         action(IconView.POWER, c.getString(R.string.saver_none), c.getString(R.string.saver_none_sub), new Runnable() {
@@ -328,9 +491,10 @@ public class QuickPanel extends FrameLayout {
 
     // ---------- sub-pages (shown inside the panel, BACK returns) ----------
 
-    private void openPage(String title) {
-        View f = list.getFocusedChild();
-        returnFocus = f == null ? -1 : list.indexOfChild(f);
+    private void openPage(String title, Runnable parentPage) {
+        View f = list.findFocus();
+        if (!inPage && f != null && f.getTag(R.id.key) != null) returnKey = (String) f.getTag(R.id.key);
+        parent = parentPage;
         list.removeAllViews();
         firstRow = null;
         sv.scrollTo(0, 0);
@@ -351,16 +515,16 @@ public class QuickPanel extends FrameLayout {
     /** @return true if a sub-page was closed (BACK consumed). */
     boolean back() {
         if (!inPage) return false;
-        final int idx = returnFocus;
+        if (parent != null) { Runnable p = parent; parent = null; p.run(); return true; }
         build();
-        if (idx >= 0 && idx < list.getChildCount()) list.getChildAt(idx).requestFocus();
-        else if (firstRow != null) firstRow.requestFocus();
+        View v = returnKey == null ? null : findKey(returnKey);
+        if (v != null) v.requestFocus(); else if (firstRow != null) firstRow.requestFocus();
         return true;
     }
 
     private void audioPage() {
         final Context c = getContext();
-        openPage(c.getString(R.string.audio_output));
+        openPage(c.getString(R.string.audio_output), null);
         List<AudioDeviceInfo> outs = Audio.outputs(c);
         for (int i = 0; i < outs.size(); i++) {
             AudioDeviceInfo d = outs.get(i);
