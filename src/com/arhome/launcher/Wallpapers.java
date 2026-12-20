@@ -40,6 +40,21 @@ final class Wallpapers {
 
     static File file(Context c, int mode) { return new File(c.getFilesDir(), "bg_" + mode + ".jpg"); }
 
+    /** Keeps the current daily picture as the fixed background (it no longer changes with the day). */
+    static boolean pin(Context c, int mode) {
+        try {
+            File src = file(c, mode);
+            if (!src.exists()) return false;
+            try (java.io.FileInputStream in = new java.io.FileInputStream(src);
+                 FileOutputStream out = new FileOutputStream(file(c, Backdrop.PHOTO))) {
+                byte[] buf = new byte[16384];
+                int n;
+                while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+            }
+            return true;
+        } catch (Exception e) { return false; }
+    }
+
     static long today() {
         long now = System.currentTimeMillis();
         return (now + TimeZone.getDefault().getOffset(now)) / 86_400_000L;
@@ -114,7 +129,7 @@ final class Wallpapers {
         return new String[]{"https://www.artic.edu/iiif/2/" + a.getString("image_id") + "/full/1686,/0/default.jpg", a.optString("title") + who, String.valueOf(wide.size())};
     }
 
-    private static byte[] get(String url, boolean aic) throws Exception {
+    static byte[] get(String url, boolean aic) throws Exception {
         HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
         h.setConnectTimeout(8000);
         h.setReadTimeout(15000);

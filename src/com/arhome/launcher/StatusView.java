@@ -14,6 +14,7 @@ public class StatusView extends View {
     int battery = -1;
     boolean charging = false;
     int audio = 0;           // Audio.route(): 0 default, 1 Bluetooth, 2 wired headphones
+    boolean showNet = true, showBatt = true, showAudio = true;
     private float pulse = 0f;
 
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -51,17 +52,30 @@ public class StatusView extends View {
 
     static final int CHARGING_GREEN = 0xFF4ADE80;
 
-    // layout (dp): pad, battery 27, 6, "54%", 16, wifi 26, 16, gear 20, pad
+    // layout (dp): pad, [battery 27, 6, "54%"], [wifi 26], [audio 18], gear 20, pad; 16 between items
     private static final float PAD = 16, BATT = 27, GAP_TXT = 6, GAP = 16, WIFI = 26, AUDIO = 18, GEAR = 20;
     private float lastTextW = -1;
 
     private String battText() { return battery < 0 ? "--" : battery + "%"; }
 
+    private boolean battOn() { return showBatt && battery >= 0; }
+    private boolean audioOn() { return showAudio && audio != 0; }
+
+    void setItems(boolean net, boolean batt, boolean aud) {
+        if (net == showNet && batt == showBatt && aud == showAudio) return;
+        showNet = net; showBatt = batt; showAudio = aud;
+        requestLayout();
+        invalidate();
+    }
+
     private float contentWidth() {
-        float extra = audio != 0 ? AUDIO + GAP : 0;
-        // no battery (a TV box): leave it out entirely
-        float batt = battery < 0 ? 0 : (BATT + GAP_TXT + GAP) * d + tp.measureText(battText());
-        return (PAD + WIFI + GAP + extra + GEAR + PAD) * d + batt;
+        float w = 0;
+        int n = 0;
+        if (battOn()) { w += (BATT + GAP_TXT) * d + tp.measureText(battText()); n++; }
+        if (showNet) { w += WIFI * d; n++; }
+        if (audioOn()) { w += AUDIO * d; n++; }
+        w += GEAR * d;
+        return w + n * GAP * d + 2 * PAD * d;
     }
 
     @Override protected void onMeasure(int w, int h) {
@@ -87,18 +101,20 @@ public class StatusView extends View {
         float cy = H / 2;
         // right-align the content so a changing width never leaves uneven gaps
         float x = W - contentWidth() + PAD * d;
-        if (battery >= 0) {
+        Paint.FontMetrics fm = tp.getFontMetrics();
+        if (battOn()) {
             drawBattery(c, x, cy, fg);
             x += (BATT + GAP_TXT) * d;
-            Paint.FontMetrics fm = tp.getFontMetrics();
             tp.setColor(battColor(fg));
             String bt = battText();
             c.drawText(bt, x, cy - (fm.ascent + fm.descent) / 2, tp);
             x += tp.measureText(bt) + GAP * d;
         }
-        drawWifi(c, x, cy, fg);
-        x += (WIFI + GAP) * d;
-        if (audio != 0) {
+        if (showNet) {
+            drawWifi(c, x, cy, fg);
+            x += (WIFI + GAP) * d;
+        }
+        if (audioOn()) {
             if (audio == 1) drawBt(c, x + AUDIO * d / 2, cy, fg); else drawHeadphones(c, x + AUDIO * d / 2, cy, fg);
             x += (AUDIO + GAP) * d;
         }

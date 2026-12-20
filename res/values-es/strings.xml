@@ -136,8 +136,7 @@
     <string name="glow_sub">Luz de color alrededor de la app seleccionada</string>
     <string name="show_date">Mostrar fecha</string>
     <string name="background">Fondo</string>
-    <string name="bg_black">Negro</string>
-    <string name="bg_black_sub">Lo mejor para las gafas</string>
+    <string name="bg_black">Sin fondo</string>
     <string name="bg_app">Color de la app</string>
     <string name="bg_app_sub">Cambia con la app seleccionada</string>
     <string name="bg_color">Color personalizado</string>
@@ -165,4 +164,23 @@
     <string name="photos_saving">Poniendo el fondo…</string>
     <string name="photos_error">No se ha podido abrir esa foto</string>
     <string name="bg_loading">Cargando…</string>
+    <string name="bg_pinned">Fijada como fondo</string>
+    <string name="bg_pick_hint">Izquierda / derecha: otra imagen · Mantén OK: fijar esta como fondo</string>
+    <string name="top_bar">Barra de estado</string>
+    <string name="tb_clock">Hora</string>
+    <string name="tb_date">Fecha</string>
+    <string name="tb_weather">Tiempo</string>
+    <string name="tb_weather_sub">Junto a la hora · ubicación aproximada según tu conexión</string>
+    <string name="tb_battery">Batería</string>
+    <string name="tb_net">Red</string>
+    <string name="tb_net_sub">Wi-Fi o cable</string>
+    <string name="tb_audio">Salida de audio</string>
+    <string name="tb_audio_sub">Bluetooth o auriculares, cuando estén conectados</string>
+    <string name="apps_pos">Posición de las apps</string>
+    <string name="pos_top">Arriba</string>
+    <string name="pos_center">Centro</string>
+    <string name="pos_bottom">Abajo</string>
+    <string name="pos_hidden">Oculta</string>
+    <string name="status_pos">Posición</string>
+    <string name="status_hidden_hint">Con la barra oculta, pulsa arriba en el inicio para abrir los ajustes</string>
 </resources>

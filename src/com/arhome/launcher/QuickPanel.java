@@ -56,7 +56,6 @@ public class QuickPanel extends FrameLayout {
         bg.setColor(0xFF141419); // opaque: cards must not show through
         float r = Ui.dp(a, 24);
         bg.setCornerRadius(r);
-        bg.setStroke(Ui.dp(a, 1), 0x14FFFFFF);
         setBackground(bg);
         setClipToOutline(true);
         sv = new SnapScrollView(a, 28, 40);
@@ -603,14 +602,18 @@ public class QuickPanel extends FrameLayout {
         toggle(IconView.GLOW, c.getString(R.string.glow), c.getString(R.string.glow_sub), Prefs.glow(c), new Toggle() {
             @Override public boolean flip(boolean v) { Prefs.setGlow(c, v); host.onLookChanged(); return true; }
         });
-        toggle(IconView.CALENDAR, c.getString(R.string.show_date), null, Prefs.showDate(c), new Toggle() {
-            @Override public boolean flip(boolean v) { Prefs.setShowDate(c, v); host.onLookChanged(); return true; }
-        });
-        if (Glasses.battery(c.getContentResolver()) >= 0) {
+        if (host.hasBattery()) {
             toggle(IconView.BATTERY, c.getString(R.string.batt_warn), c.getString(R.string.batt_warn_sub), Prefs.lowBatteryOn(c), new Toggle() {
                 @Override public boolean flip(boolean v) { Prefs.setLowBatteryOn(c, v); return true; }
             });
         }
+        final int[] appPos = {R.string.pos_center, R.string.pos_top, R.string.pos_bottom};
+        cycle(IconView.GRID, c.getString(R.string.apps_pos), appPos, Prefs.appsPos(c), new Cycle() {
+            @Override public void set(int v) { Prefs.setAppsPos(c, v); host.onLookChanged(); }
+        });
+        action(IconView.BAR, c.getString(R.string.top_bar), null, new Runnable() {
+            @Override public void run() { topBarPage(); }
+        });
         action(IconView.IMAGE, c.getString(R.string.background), bgName(c, Prefs.bgMode(c)), new Runnable() {
             @Override public void run() { backgroundPage(); }
         });
@@ -630,6 +633,61 @@ public class QuickPanel extends FrameLayout {
                 @Override public void run() { close(); HomeKeyService.openStock(c); }
             });
         }
+        firstRow = null;
+    }
+
+    interface Cycle { void set(int v); }
+
+    /** A row whose value changes on each press (shown as its subtitle). */
+    private View cycle(int icon, String title, final int[] names, int cur, final Cycle cb) {
+        final Context c = getContext();
+        final int[] v = {Math.max(0, Math.min(names.length - 1, cur))};
+        final View row = action(icon, title, c.getString(names[v[0]]), null);
+        row.setOnClickListener(new OnClickListener() {
+            @Override public void onClick(View x) {
+                v[0] = (v[0] + 1) % names.length;
+                ((TextView) row.getTag()).setText(names[v[0]]);
+                cb.set(v[0]);
+            }
+        });
+        return row;
+    }
+
+    // ---------- status bar ----------
+
+    /** What the top bar shows; the settings button always stays (it opens this panel). */
+    private void topBarPage() {
+        final Context c = getContext();
+        final String title = c.getString(R.string.top_bar);
+        openPage(title, new Runnable() {
+            @Override public void run() { customizePage(); focusTitle(title); }
+        });
+        View first = toggle(IconView.CLOCK, c.getString(R.string.tb_clock), null, Prefs.showClock(c), new Toggle() {
+            @Override public boolean flip(boolean v) { Prefs.setShowClock(c, v); host.onLookChanged(); return true; }
+        });
+        toggle(IconView.CALENDAR, c.getString(R.string.tb_date), null, Prefs.showDate(c), new Toggle() {
+            @Override public boolean flip(boolean v) { Prefs.setShowDate(c, v); host.onLookChanged(); return true; }
+        });
+        toggle(IconView.CLOUD, c.getString(R.string.tb_weather), c.getString(R.string.tb_weather_sub), Prefs.topWeather(c), new Toggle() {
+            @Override public boolean flip(boolean v) { Prefs.setTopWeather(c, v); if (v) Weather.reset(c); host.onLookChanged(); return true; }
+        });
+        if (host.hasBattery()) {
+            toggle(IconView.BATTERY, c.getString(R.string.tb_battery), null, Prefs.topBattery(c), new Toggle() {
+                @Override public boolean flip(boolean v) { Prefs.setTopBattery(c, v); host.onLookChanged(); return true; }
+            });
+        }
+        toggle(IconView.WIFI, c.getString(R.string.tb_net), c.getString(R.string.tb_net_sub), Prefs.topNet(c), new Toggle() {
+            @Override public boolean flip(boolean v) { Prefs.setTopNet(c, v); host.onLookChanged(); return true; }
+        });
+        toggle(IconView.HEADPHONES, c.getString(R.string.tb_audio), c.getString(R.string.tb_audio_sub), Prefs.topAudio(c), new Toggle() {
+            @Override public boolean flip(boolean v) { Prefs.setTopAudio(c, v); host.onLookChanged(); return true; }
+        });
+        final int[] pos = {R.string.pos_top, R.string.pos_bottom, R.string.pos_hidden};
+        cycle(IconView.BAR, c.getString(R.string.status_pos), pos, Prefs.statusPos(c), new Cycle() {
+            @Override public void set(int v) { Prefs.setStatusPos(c, v); host.onLookChanged(); }
+        });
+        hint(c.getString(R.string.status_hidden_hint), Ui.TEXT_DIM);
+        if (first != null) first.requestFocus();
         firstRow = null;
     }
 
@@ -679,7 +737,7 @@ public class QuickPanel extends FrameLayout {
             section(c.getString(R.string.bg_choose));
         }
         View sel = null;
-        View blackRow = action(-1, c.getString(R.string.bg_black), c.getString(R.string.bg_black_sub), new Runnable() {
+        View blackRow = action(-1, c.getString(R.string.bg_black), null, new Runnable() {
             @Override public void run() {
                 Prefs.setBgMode(c, Backdrop.BLACK);
                 host.onBackdropChanged();
@@ -696,7 +754,7 @@ public class QuickPanel extends FrameLayout {
                 host.onBackdropChanged();
                 colorPage(c.getString(R.string.bg_color), Prefs.bgColor(c), new ColorSink() {
                     @Override public void set(int col) { Prefs.setBgColor(c, col); host.backdrop.preview(col); }
-                }, new Runnable() { @Override public void run() { backgroundPage(); focusTitle(c.getString(R.string.bg_color)); } });
+                }, new Runnable() { @Override public void run() { backgroundPage(); focusTitle(c.getString(R.string.bg_color)); } }, 0.1f);
             }
         });
         if (colorRow != sel) { leadSwatch(colorRow, Prefs.bgColor(c)); }
@@ -708,6 +766,7 @@ public class QuickPanel extends FrameLayout {
         sel = bgOption(IconView.IMAGE, Backdrop.PHOTO, c.getString(R.string.bg_photo), c.getString(R.string.bg_photo_sub), mode, sel, new Runnable() {
             @Override public void run() { close(); host.openPhotos(); }
         });
+        if (mode == Backdrop.DAILY || mode == Backdrop.ART) hint(c.getString(R.string.bg_pick_hint), Ui.TEXT_DIM);
         if (first != null) first.requestFocus(); else if (sel != null) sel.requestFocus();
         firstRow = null;
     }
@@ -732,6 +791,17 @@ public class QuickPanel extends FrameLayout {
         Wallpapers.onSaved = new Runnable() {
             @Override public void run() { if (r.isAttachedToWindow()) show.run(); }
         };
+        r.setOnLongClickListener(new OnLongClickListener() {
+            @Override public boolean onLongClick(View v) {
+                if (!Wallpapers.pin(c, which)) return true;
+                Prefs.setBgMode(c, Backdrop.PHOTO);
+                host.onBackdropChanged();
+                android.widget.Toast.makeText(c, R.string.bg_pinned, android.widget.Toast.LENGTH_SHORT).show();
+                backgroundPage();
+                focusTitle(c.getString(R.string.bg_photo));
+                return true;
+            }
+        });
         r.setOnKeyListener(new OnKeyListener() {
             @Override public boolean onKey(View v, int code, KeyEvent e) {
                 int d = code == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : code == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 0;
@@ -766,13 +836,14 @@ public class QuickPanel extends FrameLayout {
 
     interface ColorSink { void set(int color); }
 
-    /** Hue + intensity sliders with a live preview. */
-    private void colorPage(String title, int initial, final ColorSink sink, Runnable parentPage) {
+    /** Hue, intensity and brightness sliders with a live preview. {@code minV} keeps accents readable. */
+    private void colorPage(String title, int initial, final ColorSink sink, Runnable parentPage, final float minV) {
         final Context c = getContext();
         openPage(title, parentPage);
         float[] hsv = new float[3];
         Color.colorToHSV(initial, hsv);
-        final int[] hs = {Math.round(hsv[0] / 5f) % 72, Math.round(hsv[1] * 20)};
+        final int[] hsv3 = {Math.round(hsv[0] / 5f) % 72, Math.round(hsv[1] * 20),
+                Math.max(0, Math.min(20, Math.round((hsv[2] - minV) / (1f - minV) * 20)))};
         final View preview = new View(c);
         final TextView hex = Ui.text(c, "", 15, Ui.TEXT_DIM, true);
         LinearLayout pv = new LinearLayout(c);
@@ -782,29 +853,30 @@ public class QuickPanel extends FrameLayout {
         hex.setPadding(Ui.dp(c, 18), 0, 0, 0);
         pv.addView(hex);
         list.addView(pv, new LinearLayout.LayoutParams(-1, -2));
-        final ColorSlider[] sl = new ColorSlider[2];
+        final ColorSlider[] sl = new ColorSlider[3];
         final Runnable update = new Runnable() {
             @Override public void run() {
-                int col = Color.HSVToColor(new float[]{hs[0] * 5f, hs[1] / 20f, 1f});
+                int col = ColorSlider.color(hsv3, minV);
                 preview.setBackground(Ui.round(col, Ui.dp(c, 14)));
                 hex.setText(String.format("#%06X", col & 0xFFFFFF));
-                sl[0].set(hs[0], hs[1]);
-                sl[1].set(hs[0], hs[1]);
+                for (ColorSlider x : sl) x.set(hsv3);
                 sink.set(col);
             }
         };
-        for (int k = 0; k < 2; k++) {
+        int[] icons = {IconView.SLIDERS, IconView.GLOW, IconView.SUN};
+        int[] names = {R.string.hue, R.string.saturation, R.string.brightness};
+        for (int k = 0; k < 3; k++) {
             final int which = k;
-            final ColorSlider cs = new ColorSlider(c, k == 0);
+            final ColorSlider cs = new ColorSlider(c, k, minV);
             sl[k] = cs;
-            View row = row(k == 0 ? IconView.SLIDERS : IconView.SUN, c.getString(k == 0 ? R.string.hue : R.string.saturation), null, cs);
+            View row = row(icons[k], c.getString(names[k]), null, cs);
             row.setOnKeyListener(new OnKeyListener() {
                 @Override public boolean onKey(View v, int code, KeyEvent e) {
                     if (e.getAction() != KeyEvent.ACTION_DOWN) return false;
-                    int d = code == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : code == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 0;
-                    if (d == 0) return false;
-                    if (which == 0) hs[0] = (hs[0] + d + 72) % 72;          // hue wraps around
-                    else hs[1] = Math.max(0, Math.min(20, hs[1] + d));
+                    int dd = code == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : code == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 0;
+                    if (dd == 0) return false;
+                    if (which == 0) hsv3[0] = (hsv3[0] + dd + 72) % 72;          // hue wraps around
+                    else hsv3[which] = Math.max(0, Math.min(20, hsv3[which] + dd));
                     update.run();
                     return true;
                 }
@@ -815,39 +887,45 @@ public class QuickPanel extends FrameLayout {
         firstRow = null;
     }
 
-    /** Track painted with the colours it selects: a rainbow for hue, white to the hue for intensity. */
+    /** Track painted with the colours it selects: a rainbow for hue, grey to colour for intensity, dark to light for brightness. */
     static class ColorSlider extends View {
-        private final boolean hue;
-        private int h, s;
+        private final int type;
+        private final float minV;
+        private int[] v = {0, 20, 20};
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF r = new RectF();
 
-        ColorSlider(Context c, boolean hue) {
+        ColorSlider(Context c, int type, float minV) {
             super(c);
-            this.hue = hue;
+            this.type = type;
+            this.minV = minV;
             setLayoutParams(new LinearLayout.LayoutParams(Ui.dp(c, 200), Ui.dp(c, 26)));
         }
 
-        void set(int h, int s) { this.h = h; this.s = s; invalidate(); }
+        static int color(int[] v, float minV) { return Color.HSVToColor(new float[]{v[0] * 5f, v[1] / 20f, minV + (1f - minV) * v[2] / 20f}); }
+
+        void set(int[] nv) { v = nv.clone(); invalidate(); }
 
         @Override protected void onDraw(Canvas c) {
             float w = getWidth(), ht = getHeight(), d = getResources().getDisplayMetrics().density;
             float x0 = 10 * d, x1 = w - 10 * d, th = 8 * d, cy = ht / 2;
-            int pure = Color.HSVToColor(new float[]{h * 5f, 1f, 1f});
-            int[] cols = hue ? new int[]{0xFFFF0000, 0xFFFFFF00, 0xFF00FF00, 0xFF00FFFF, 0xFF0000FF, 0xFFFF00FF, 0xFFFF0000}
-                    : new int[]{0xFFFFFFFF, pure};
+            float h = v[0] * 5f, sat = v[1] / 20f, val = minV + (1f - minV) * v[2] / 20f;
+            int[] cols;
+            if (type == 0) cols = new int[]{0xFFFF0000, 0xFFFFFF00, 0xFF00FF00, 0xFF00FFFF, 0xFF0000FF, 0xFFFF00FF, 0xFFFF0000};
+            else if (type == 1) cols = new int[]{Color.HSVToColor(new float[]{h, 0f, val}), Color.HSVToColor(new float[]{h, 1f, val})};
+            else cols = new int[]{Color.HSVToColor(new float[]{h, sat, minV}), Color.HSVToColor(new float[]{h, sat, 1f})};
+            p.setStyle(Paint.Style.FILL);
             p.setShader(new android.graphics.LinearGradient(x0, 0, x1, 0, cols, null, android.graphics.Shader.TileMode.CLAMP));
             r.set(x0, cy - th / 2, x1, cy + th / 2);
             c.drawRoundRect(r, th / 2, th / 2, p);
             p.setShader(null);
-            float frac = hue ? h / 71f : s / 20f;
+            float frac = type == 0 ? v[0] / 71f : v[type] / 20f;
             float xv = x0 + (x1 - x0) * frac;
-            p.setStyle(Paint.Style.FILL);
-            p.setColor(Color.HSVToColor(new float[]{h * 5f, hue ? 1f : s / 20f, 1f}));
+            p.setColor(type == 0 ? Color.HSVToColor(new float[]{h, 1f, 1f}) : color(v, minV));
             c.drawCircle(xv, cy, 9 * d, p);
             p.setStyle(Paint.Style.STROKE);
             p.setStrokeWidth(2.5f * d);
-            p.setColor(0xFF0B0B10);
+            p.setColor(0xFFE8E8EC);                       // light outline: the knob can be very dark now
             c.drawCircle(xv, cy, 9 * d, p);
             p.setStyle(Paint.Style.FILL);
         }
@@ -909,7 +987,7 @@ public class QuickPanel extends FrameLayout {
                         Ui.refreshAccent(c);
                         host.onAccentChanged();
                     }
-                }, new Runnable() { @Override public void run() { accentPage(); } });
+                }, new Runnable() { @Override public void run() { accentPage(); } }, 0.55f);
             }
         });
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(Ui.dp(c, 44), Ui.dp(c, 44));

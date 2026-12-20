@@ -7,11 +7,12 @@ A small, ad-free launcher for Google TV, optimized for AR glasses. Works on any 
 ## Features
 
 - Your favorite apps on one row.
-- Clock, Wi-Fi and battery with charging status (only on devices with a battery, like the RayNeo Pocket TV pack).
+- Clock, weather, Wi-Fi and battery with charging status (battery only on devices that have one, like the RayNeo Pocket TV pack). Each item can be hidden, and the bar can go at the top, at the bottom or be hidden.
+- Apps at the top, centre or bottom of the screen.
 - Quick settings: brightness of RayNeo glasses, volume, Wi-Fi, audio output, Bluetooth, sleep timer, auto turn-off and screensaver.
 - Now playing controls.
 - Low battery warning.
-- Backgrounds: black, the selected app's colour, a custom colour, Bing's photo of the day, a painting of the day from the Art Institute of Chicago, or a photo from the device.
+- Backgrounds: black, the selected app's colour, a custom colour, Bing's photo of the day, a painting of the day from the Art Institute of Chicago (left/right for others, hold OK to keep one), or a photo from the device.
 - Custom accent colour.
 
 ![Continue watching](docs/cw.png)
@@ -47,6 +48,10 @@ Glasses brightness, auto turn-off and Turn off now need the extra permissions th
 ./scripts/debloat.sh <device-ip>:5555    # suspends ad and background apps
 ./scripts/restore.sh <device-ip>:5555    # undo
 ```
+
+## Online services
+
+All optional and off unless you pick them: the weather uses ipwho.is (approximate location from your IP, once a day) and Open-Meteo; the daily backgrounds use Bing and the Art Institute of Chicago API. None of them needs an account or key.
 
 ## Build
 

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.arhome.launcher" android:versionCode="10" android:versionName="2.7">
+    package="com.arhome.launcher" android:versionCode="11" android:versionName="2.8">
     <!-- programme artwork published by apps (posters are often on the web or the media server) -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- read the Watch next row and channels that apps publish for the TV home screen -->
@@ -22,7 +22,7 @@
         <activity android:name=".HomeActivity" android:exported="true" android:launchMode="singleTask"
             android:stateNotNeeded="true" android:clearTaskOnLaunch="true" android:excludeFromRecents="true"
             android:screenOrientation="landscape"
-            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|uiMode|density|fontScale|locale|layoutDirection">
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|uiMode|density|fontScale|locale|layoutDirection|smallestScreenSize|screenLayout|colorMode|mcc|mnc|touchscreen">
             <intent-filter android:priority="1000">
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.HOME"/>

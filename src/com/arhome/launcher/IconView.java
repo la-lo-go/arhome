@@ -9,7 +9,7 @@ public class IconView extends View {
     static final int SUN = 0, SPEAKER = 1, EYE = 2, MOON = 3, WIFI = 4, BT = 5, LABELS = 6, GRID = 7,
             GEAR = 8, TIMER = 9, POWER = 10, HELP = 11, PLUS = 12, BATTERY = 13, HEADPHONES = 14,
             CHECK = 15, BACK = 16, OPEN = 17, MINUS = 18, INFO = 19, HOME = 20, IMAGE = 21,
-            PLAY = 22, PAUSE = 23, REW = 24, FWD = 25, LINK = 26, SLIDERS = 27, CALENDAR = 28, GLOW = 29;
+            PLAY = 22, PAUSE = 23, REW = 24, FWD = 25, LINK = 26, SLIDERS = 27, CALENDAR = 28, GLOW = 29, DOWN = 30, CLOUD = 31, BAR = 32, CLOCK = 33;
 
     private int type;
 
@@ -133,6 +133,34 @@ public class IconView extends View {
                 c.drawLine(cx - 9 * u, cy - 2 * u, cx + 9 * u, cy - 2 * u, p);
                 c.drawLine(cx - 4.5f * u, cy - 10 * u, cx - 4.5f * u, cy - 5 * u, p);
                 c.drawLine(cx + 4.5f * u, cy - 10 * u, cx + 4.5f * u, cy - 5 * u, p);
+                break;
+            case DOWN:
+                path.reset();
+                path.moveTo(cx - 7 * u, cy - 3.5f * u); path.lineTo(cx, cy + 3.5f * u); path.lineTo(cx + 7 * u, cy - 3.5f * u);
+                c.drawPath(path, p);
+                break;
+            case CLOUD: {
+                Path a = new Path(), t = new Path();
+                a.addCircle(cx - 4.5f * u, cy + 2 * u, 4.5f * u, Path.Direction.CW);
+                t.addCircle(cx + 0.5f * u, cy - 2 * u, 6 * u, Path.Direction.CW); a.op(t, Path.Op.UNION); t.reset();
+                t.addCircle(cx + 6 * u, cy + 2.5f * u, 4 * u, Path.Direction.CW); a.op(t, Path.Op.UNION); t.reset();
+                t.addRoundRect(new RectF(cx - 9 * u, cy + 2 * u, cx + 10 * u, cy + 6.5f * u), 2.2f * u, 2.2f * u, Path.Direction.CW);
+                a.op(t, Path.Op.UNION);
+                c.drawPath(a, p);
+                break;
+            }
+            case BAR:
+                r.set(cx - 10 * u, cy - 8 * u, cx + 10 * u, cy + 8 * u);
+                c.drawRoundRect(r, 3 * u, 3 * u, p);
+                c.drawLine(cx - 10 * u, cy - 3 * u, cx + 10 * u, cy - 3 * u, p);
+                p.setStyle(Paint.Style.FILL);
+                c.drawCircle(cx + 6 * u, cy - 5.5f * u, 1 * u, p);
+                c.drawCircle(cx + 3 * u, cy - 5.5f * u, 1 * u, p);
+                break;
+            case CLOCK:
+                c.drawCircle(cx, cy, 9 * u, p);
+                c.drawLine(cx, cy, cx, cy - 5 * u, p);
+                c.drawLine(cx, cy, cx + 4 * u, cy + 2 * u, p);
                 break;
             case GLOW:
                 r.set(cx - 6 * u, cy - 4 * u, cx + 6 * u, cy + 4 * u);

@@ -64,11 +64,28 @@ final class Prefs {
     static int wallPick(Context c, int mode) { return sp(c).getInt("wall_pick_" + mode, 0); }
     static void setWallPick(Context c, int mode, int v) { sp(c).edit().putInt("wall_pick_" + mode, v).apply(); }
     static int wallGot(Context c, int mode) { return sp(c).getInt("wall_got_" + mode, -1); }
-    static int wallCount(Context c, int mode) { return sp(c).getInt("wall_count_" + mode, mode == Backdrop.DAILY ? 8 : 1); }
+    static int wallCount(Context c, int mode) { return sp(c).getInt("wall_count_" + mode, mode == Backdrop.DAILY ? 8 : 72); }
     static int accentCustom(Context c) { return sp(c).getInt("accent_custom", 0xFF5CD3F2); }
     static void setAccentCustom(Context c, int v) { sp(c).edit().putInt("accent_custom", v).apply(); }
     static boolean glow(Context c) { return sp(c).getBoolean("glow", true); }
     static void setGlow(Context c, boolean v) { sp(c).edit().putBoolean("glow", v).apply(); }
+    static boolean showClock(Context c) { return sp(c).getBoolean("show_clock", true); }
+    static void setShowClock(Context c, boolean v) { sp(c).edit().putBoolean("show_clock", v).apply(); }
+    static boolean topNet(Context c) { return sp(c).getBoolean("top_net", true); }
+    static void setTopNet(Context c, boolean v) { sp(c).edit().putBoolean("top_net", v).apply(); }
+    static boolean topBattery(Context c) { return sp(c).getBoolean("top_battery", true); }
+    static void setTopBattery(Context c, boolean v) { sp(c).edit().putBoolean("top_battery", v).apply(); }
+    static boolean topAudio(Context c) { return sp(c).getBoolean("top_audio", true); }
+    static void setTopAudio(Context c, boolean v) { sp(c).edit().putBoolean("top_audio", v).apply(); }
+    static boolean topWeather(Context c) { return sp(c).getBoolean("top_weather", false); }
+    static void setTopWeather(Context c, boolean v) { sp(c).edit().putBoolean("top_weather", v).apply(); }
+    /** Where the app row sits: 0 centre, 1 top, 2 bottom. */
+    static int appsPos(Context c) { return sp(c).getInt("apps_pos", 0); }
+    static void setAppsPos(Context c, int v) { sp(c).edit().putInt("apps_pos", v).apply(); }
+    /** Status bar (clock, battery, network, settings): 0 top, 1 bottom, 2 hidden. */
+    static int statusPos(Context c) { return sp(c).getInt("status_pos", 0); }
+    static void setStatusPos(Context c, int v) { sp(c).edit().putInt("status_pos", v).apply(); }
+    static SharedPreferences prefs(Context c) { return sp(c); }
     static boolean showDate(Context c) { return sp(c).getBoolean("show_date", true); }
     static void setShowDate(Context c, boolean v) { sp(c).edit().putBoolean("show_date", v).apply(); }
     static boolean showLabels(Context c) { return sp(c).getBoolean(LABELS, true); }

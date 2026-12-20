@@ -27,7 +27,11 @@ final class Backdrop extends FrameLayout {
     static final int BLACK = 0, APP = 1, COLOR = 2, DAILY = 3, ART = 4, PHOTO = 5;
     static final int NEUTRAL = 0xFF6B7280;        // aurora colour when an app has no brand colour
 
-    private final ImageView img;
+    private final FrameLayout photoBox;            // holds both pictures; only this one is zoomed
+    private final ImageView imgA, imgB;
+    private ImageView top;                           // the picture currently in front
+    private String shownKey;                         // which file the front picture is (avoids pointless reloads)
+    private boolean zooming, hiding;
     private final View scrim;
     private int mode = BLACK, dim = 1;
     private boolean motion = true, running;
@@ -42,10 +46,16 @@ final class Backdrop extends FrameLayout {
     Backdrop(Context c) {
         super(c);
         setWillNotDraw(false);
-        img = new ImageView(c);
-        img.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        img.setVisibility(GONE);
-        addView(img, new LayoutParams(-1, -1));
+        photoBox = new FrameLayout(c);
+        photoBox.setVisibility(GONE);
+        imgA = new ImageView(c);
+        imgB = new ImageView(c);
+        imgA.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        imgB.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        photoBox.addView(imgA, new LayoutParams(-1, -1));
+        photoBox.addView(imgB, new LayoutParams(-1, -1));
+        top = imgA;
+        addView(photoBox, new LayoutParams(-1, -1));
         scrim = new View(c);
         scrim.setVisibility(GONE);
         addView(scrim, new LayoutParams(-1, -1));
@@ -56,26 +66,58 @@ final class Backdrop extends FrameLayout {
     /** Re-read the settings (call after any change and in onResume). */
     void apply() {
         Context c = getContext();
+        int old = mode;
         mode = Prefs.bgMode(c);
         dim = Prefs.bgDim(c);
         motion = Prefs.bgMotion(c);
         if (isPhoto(mode)) {
-            img.setVisibility(VISIBLE);
-            scrim.setVisibility(VISIBLE);
             scrim.setBackground(scrimFor(dim));
+            if (hiding || photoBox.getVisibility() != VISIBLE) showBox();
             loadPhoto();
             color = 0;
         } else {
-            img.setImageDrawable(null);
-            img.animate().cancel();
-            img.setVisibility(GONE);
-            scrim.setVisibility(GONE);
+            hideBox();
             if (mode == COLOR) fadeTo(Prefs.bgColor(c));
             else if (mode == APP) fadeTo(appColor);
             else color = 0;
         }
         restartMotion();
         invalidate();
+    }
+
+    private void showBox() {
+        hiding = false;
+        imgA.animate().cancel();
+        imgB.animate().cancel();
+        scrim.animate().cancel();
+        photoBox.setVisibility(VISIBLE);
+        scrim.setVisibility(VISIBLE);
+        if (shownKey != null) {                       // the picture was still fading out: bring it back
+            top.setAlpha(1f);
+            scrim.setAlpha(1f);
+        } else {
+            scrim.setAlpha(0f);
+            scrim.animate().alpha(1f).setDuration(500).start();
+        }
+    }
+
+    private void hideBox() {
+        if (photoBox.getVisibility() != VISIBLE || hiding) return;
+        hiding = true;
+        loadSeq++;                                    // a decode that finishes now must not bring the picture back
+        top.animate().alpha(0f).setDuration(450).start();
+        scrim.animate().alpha(0f).setDuration(450).withEndAction(new Runnable() {
+            @Override public void run() {
+                if (!hiding) return;
+                hiding = false;
+                photoBox.setVisibility(GONE);
+                scrim.setVisibility(GONE);
+                imgA.setImageDrawable(null);
+                imgB.setImageDrawable(null);
+                shownKey = null;
+                stopZoom(false);
+            }
+        }).start();
     }
 
     /** The focused app changed (only used by the "app colour" background). */
@@ -92,7 +134,7 @@ final class Backdrop extends FrameLayout {
     void pause() {
         running = false;
         removeCallbacks(tick);
-        img.animate().cancel();
+        stopZoom(false);
     }
 
     // ---------- photo ----------
@@ -107,59 +149,90 @@ final class Backdrop extends FrameLayout {
         return new LayerDrawable(new Drawable[]{new ColorDrawable(all), top, bottom});
     }
 
+    private String keyOf(int which) {
+        java.io.File f = Wallpapers.file(getContext(), which);
+        return f.exists() ? which + ":" + f.lastModified() + ":" + f.length() : null;
+    }
+
     void loadPhoto() {
         final int seq = ++loadSeq, which = mode;
         final Context c = getContext();
         final int w = Math.max(1, c.getResources().getDisplayMetrics().widthPixels);
         final int h = Math.max(1, c.getResources().getDisplayMetrics().heightPixels);
-        Wallpapers.IO.execute(new Runnable() {
-            @Override public void run() {
-                final Bitmap b = Wallpapers.load(c, which, w, h);
-                post(new Runnable() {
-                    @Override public void run() {
-                        if (seq != loadSeq || mode != which) return;
-                        if (b == null) { img.setImageDrawable(null); return; }
-                        android.graphics.drawable.Drawable old = img.getDrawable();
-                        if (old instanceof android.graphics.drawable.TransitionDrawable)
-                            old = ((android.graphics.drawable.TransitionDrawable) old).getDrawable(1);
-                        boolean same = old != null;
-                        if (same) {      // another picture: crossfade from the old one
-                            android.graphics.drawable.TransitionDrawable td = new android.graphics.drawable.TransitionDrawable(
-                                    new android.graphics.drawable.Drawable[]{old, new android.graphics.drawable.BitmapDrawable(getResources(), b)});
-                            td.setCrossFadeEnabled(true);
-                            img.setImageDrawable(td);
-                            td.startTransition(700);
-                        } else img.setImageBitmap(b);
-                        if (!same) {     // fade in (own animator: the zoom uses animate() and would cancel it)
-                            android.animation.ObjectAnimator.ofFloat(img, View.ALPHA, 0f, 1f).setDuration(600).start();
+        final String key = keyOf(which);
+        if (key != null && key.equals(shownKey)) {
+            // same picture already in front: nothing to decode, nothing to flash
+        } else if (key != null) {
+            Wallpapers.IO.execute(new Runnable() {
+                @Override public void run() {
+                    final Bitmap b = Wallpapers.load(c, which, w, h);
+                    post(new Runnable() {
+                        @Override public void run() {
+                            if (seq != loadSeq || mode != which || b == null) return;
+                            show(b, key);
                         }
-                        restartMotion();
-                    }
-                });
-            }
-        });
-        // fetch today's picture if it is missing or old; reload when it arrives
+                    });
+                }
+            });
+        }
+        // fetch today's / the chosen picture if it is missing or old; reload when it arrives
         Wallpapers.refresh(c, which, new Runnable() {
             @Override public void run() { if (mode == which) loadPhoto(); }
         });
+    }
+
+    /** Puts a new picture on top of the current one and fades it in, so there is never a dark or white gap. */
+    private void show(Bitmap b, String key) {
+        imgA.animate().cancel();
+        imgB.animate().cancel();
+        final ImageView old = top;
+        final ImageView next = top == imgA ? imgB : imgA;
+        if (shownKey != null) {
+            old.setAlpha(1f);
+            next.setImageBitmap(b);
+            next.setAlpha(0f);
+            next.bringToFront();
+            top = next;
+            shownKey = key;
+            next.animate().alpha(1f).setDuration(700).withEndAction(new Runnable() {
+                @Override public void run() { old.setImageDrawable(null); }
+            }).start();
+        } else {
+            next.setImageBitmap(b);
+            next.setAlpha(0f);
+            top = next;
+            shownKey = key;
+            next.animate().alpha(1f).setDuration(600).start();
+        }
+        restartMotion();
     }
 
     // ---------- motion ----------
 
     private void restartMotion() {
         removeCallbacks(tick);
-        img.animate().cancel();
-        img.setScaleX(1f); img.setScaleY(1f);
-        if (!running || !motion) return;
-        if (mode == APP || mode == COLOR) post(tick);
-        else if (isPhoto(mode) && img.getDrawable() != null) zoom(true);
+        if (!running || !motion || !isPhoto(mode) || shownKey == null) {
+            if (zooming) stopZoom(true);
+        } else if (!zooming) {
+            zooming = true;
+            zoom(true);
+        }
+        if (running && motion && (mode == APP || mode == COLOR)) post(tick);
     }
 
-    /** Slow Ken Burns zoom on photos (hardware-accelerated, nearly free). */
+    /** Stops the zoom; {@code smooth} eases back to normal size instead of jumping. */
+    private void stopZoom(boolean smooth) {
+        zooming = false;
+        photoBox.animate().cancel();
+        if (smooth) photoBox.animate().scaleX(1f).scaleY(1f).setDuration(500).start();
+        else { photoBox.setScaleX(1f); photoBox.setScaleY(1f); }
+    }
+
+    /** Slow Ken Burns zoom on photos (hardware-accelerated, nearly free). It keeps going across picture changes. */
     private void zoom(final boolean in) {
-        img.animate().scaleX(in ? 1.07f : 1f).scaleY(in ? 1.07f : 1f).setDuration(40000)
+        photoBox.animate().scaleX(in ? 1.07f : 1f).scaleY(in ? 1.07f : 1f).setDuration(40000)
                 .setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator())
-                .withEndAction(new Runnable() { @Override public void run() { if (running && motion) zoom(!in); } })
+                .withEndAction(new Runnable() { @Override public void run() { if (zooming && running && motion) zoom(!in); } })
                 .start();
     }
 

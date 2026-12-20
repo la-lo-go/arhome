@@ -104,7 +104,15 @@ public class HomeActivity extends Activity {
         date = Ui.text(this, "", 15, Ui.TEXT_DIM, true);
         date.setPadding(Ui.dp(this, 2), Ui.dp(this, 4), 0, 0);
         date.setVisibility(Prefs.showDate(this) ? View.VISIBLE : View.GONE);
-        timeBox.addView(clock);
+        LinearLayout clockRow = new LinearLayout(this);
+        clockRow.setOrientation(LinearLayout.HORIZONTAL);
+        clockRow.setGravity(Gravity.CENTER_VERTICAL);
+        clockRow.addView(clock);
+        wxView = new WeatherView(this);
+        LinearLayout.LayoutParams wl = new LinearLayout.LayoutParams(-2, -2);
+        wl.leftMargin = Ui.dp(this, 18);
+        clockRow.addView(wxView, wl);
+        timeBox.addView(clockRow);
         timeBox.addView(date);
         top.addView(timeBox, new LinearLayout.LayoutParams(0, -2, 1));
         status = new StatusView(this);
@@ -118,10 +126,11 @@ public class HomeActivity extends Activity {
             }
         });
         top.addView(status, new LinearLayout.LayoutParams(-2, -2));
+        topBar = top;
         main.addView(top, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP));
 
         // centre: horizontally scrolling row of app cards
-        LinearLayout centre = new LinearLayout(this);
+        LinearLayout centre = centreBox = new LinearLayout(this);
         centre.setOrientation(LinearLayout.VERTICAL);
         centre.setGravity(Gravity.CENTER_HORIZONTAL);
         centre.setClipChildren(false);
@@ -170,14 +179,16 @@ public class HomeActivity extends Activity {
         // bottom: all apps
         LinearLayout bottom = bottomBar = new LinearLayout(this);
         bottom.setGravity(Gravity.CENTER);
-        bottom.addView(pill(getString(R.string.all_apps), new View.OnClickListener() {
+        allAppsPill = pill(getString(R.string.all_apps), new View.OnClickListener() {
             @Override public void onClick(View v) { startActivity(new Intent(HomeActivity.this, AppsActivity.class)); }
-        }));
+        });
+        allAppsArrow = arrowButton();
+        bottom.addView(allAppsPill);
         FrameLayout.LayoutParams bl = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
         bl.bottomMargin = Ui.dp(this, 40);
         main.addView(bottom, bl);
         // move-mode controls live at the bottom (in place of "All apps") so the row doesn't shift
-        LinearLayout moveBox = new LinearLayout(this);
+        LinearLayout moveBox = this.moveBox = new LinearLayout(this);
         moveBox.setOrientation(LinearLayout.VERTICAL);
         moveHint = Ui.text(this, getString(R.string.move_hint), 15, Ui.TEXT_DIM, true);
         moveHint.setGravity(Gravity.CENTER);
@@ -207,9 +218,89 @@ public class HomeActivity extends Activity {
         root.addView(panel, pl);
 
         setContentView(root);
+        applyLook();
         handleIntent(getIntent());
         buildCards(true);
     }
+
+    private LinearLayout centreBox;
+    private View allAppsPill, allAppsArrow;
+
+    /** With the apps at the bottom, "All apps" becomes a small arrow under them. */
+    private View arrowButton() {
+        final FrameLayout b = new FrameLayout(this);
+        final IconView ic = new IconView(this, IconView.DOWN);
+        ic.setColor(Ui.TEXT_DIM);
+        b.addView(ic, new FrameLayout.LayoutParams(Ui.dp(this, 24), Ui.dp(this, 24), Gravity.CENTER));
+        b.setBackground(Ui.round(0x14FFFFFF, Ui.dp(this, 17)));
+        b.setFocusable(true);
+        b.setClickable(true);
+        b.setContentDescription(getString(R.string.all_apps));
+        b.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { startActivity(new Intent(HomeActivity.this, AppsActivity.class)); }
+        });
+        b.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+            @Override public void onFocusChange(View v, boolean f) {
+                b.setBackground(Ui.round(f ? 0xE6E8E8EC : 0x14FFFFFF, Ui.dp(HomeActivity.this, 17)));
+                ic.setColor(f ? 0xFF0B0B10 : Ui.TEXT_DIM);
+                if (f) glow.fadeOut();
+                dimCells();
+            }
+        });
+        return b;
+    }
+
+    private LinearLayout topBar, moveBox;
+    private WeatherView wxView;
+
+    /** Status bar items and position, and where the app row sits (Customize settings). */
+    private void applyLook() {
+        boolean clk = Prefs.showClock(this), dt = Prefs.showDate(this);
+        clock.setVisibility(clk ? View.VISIBLE : View.GONE);
+        date.setVisibility(dt ? View.VISIBLE : View.GONE);
+        date.setPadding(Ui.dp(this, 2), clk ? Ui.dp(this, 4) : 0, 0, 0);
+        status.setItems(Prefs.topNet(this), Prefs.topBattery(this), Prefs.topAudio(this));
+
+        int sp = Prefs.statusPos(this), ap = Prefs.appsPos(this);
+        boolean sTop = sp == 0, sBottom = sp == 1;
+        int barH = Ui.dp(this, 96);                      // room the status bar takes at its edge
+        topBar.setVisibility(sp == 2 ? View.GONE : View.VISIBLE);
+        FrameLayout.LayoutParams tl = (FrameLayout.LayoutParams) topBar.getLayoutParams();
+        tl.gravity = sBottom ? Gravity.BOTTOM : Gravity.TOP;
+        topBar.setLayoutParams(tl);
+        int side = Ui.dp(this, 56);
+        topBar.setPadding(side, sBottom ? 0 : Ui.dp(this, 36), side - Ui.dp(this, 6), sBottom ? Ui.dp(this, 32) : 0);
+
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) centreBox.getLayoutParams();
+        lp.gravity = ap == 1 ? (Gravity.TOP | Gravity.CENTER_HORIZONTAL) : ap == 2 ? (Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL) : Gravity.CENTER;
+        lp.topMargin = ap == 1 ? (sTop ? barH + Ui.dp(this, 16) : Ui.dp(this, 40)) : ap == 0 ? Ui.dp(this, 24) : 0;
+        lp.bottomMargin = ap == 2 ? (sBottom ? barH : Ui.dp(this, 32)) : 0;
+        centreBox.setLayoutParams(lp);
+
+        // "All apps": a pill at the bottom when the apps are centred, an arrow right under them otherwise
+        View want = ap == 0 ? allAppsPill : allAppsArrow;
+        View other = ap == 0 ? allAppsArrow : allAppsPill;
+        if (other.getParent() != null) ((ViewGroup) other.getParent()).removeView(other);
+        if (want.getParent() == null) {
+            if (ap == 0) bottomBar.addView(want);
+            else {
+                LinearLayout.LayoutParams al = new LinearLayout.LayoutParams(Ui.dp(this, 64), Ui.dp(this, 34));
+                al.topMargin = Ui.dp(this, 8);
+                centreBox.addView(want, al);
+            }
+        }
+        FrameLayout.LayoutParams bl = (FrameLayout.LayoutParams) bottomBar.getLayoutParams();
+        bl.bottomMargin = Ui.dp(this, 40) + (sBottom ? barH : 0);
+        bottomBar.setLayoutParams(bl);
+        // move-mode controls: at the bottom, or above the row when the row is down there
+        FrameLayout.LayoutParams ml = (FrameLayout.LayoutParams) moveBox.getLayoutParams();
+        ml.gravity = ap == 2 ? Gravity.TOP : Gravity.BOTTOM;
+        ml.topMargin = ap == 2 ? (sTop ? barH + Ui.dp(this, 24) : Ui.dp(this, 48)) : 0;
+        ml.bottomMargin = ap == 2 ? 0 : Ui.dp(this, 36) + (sBottom ? barH : 0);
+        moveBox.setLayoutParams(ml);
+    }
+
+    boolean hasBattery() { return lastBatt >= 0; }
 
     private TextView pill(String text, View.OnClickListener l) {
         final TextView t = Ui.text(this, text, 14, Ui.TEXT_DIM, true);
@@ -642,6 +733,8 @@ public class HomeActivity extends Activity {
                 ref.getLocationInWindow(a);
                 main.getLocationInWindow(m);
                 float y = a[1] - m[1] - content.getHeight() - Ui.dp(HomeActivity.this, 24);
+                if (Prefs.appsPos(HomeActivity.this) == 1)       // apps at the top: open the row below them
+                    y = a[1] - m[1] + ref.getHeight() * ref.getScaleY() + Ui.dp(HomeActivity.this, 24);
                 content.setTranslationY(Math.max(Ui.dp(HomeActivity.this, 24), y));
                 content.animate().alpha(1f).setDuration(170).start();
                 content.focusFirst();
@@ -670,19 +763,34 @@ public class HomeActivity extends Activity {
             @Override public void run() { scrim.setVisibility(View.GONE); }
         }).start();
         main.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
-        status.requestFocus();
+        if (status.isShown()) status.requestFocus();
+        else restoreFocus();                 // status bar hidden: back to the apps
     }
 
     void onLabelsChanged() { buildCards(true); }
 
     void onAccentChanged() { status.invalidate(); }
 
-    void onBackdropChanged() { backdrop.apply(); }
+    void onBackdropChanged() { backdrop.apply(); glowForBackground(); }
+
+    /** Over a picture or a coloured background the light behind the apps competes with it: keep it faint. */
+    static float ambientK = 1f, haloK = 1f;
+
+    private void glowForBackground() {
+        int m = Prefs.bgMode(this);
+        boolean photo = Backdrop.isPhoto(m), aurora = m == Backdrop.APP || m == Backdrop.COLOR;
+        ambientK = photo ? 0.2f : aurora ? 0.5f : 1f;
+        haloK = photo ? 0.45f : aurora ? 0.7f : 1f;
+        glow.invalidate();
+        row.invalidate();
+        for (int i = 0; i < row.getChildCount(); i++) row.getChildAt(i).invalidate();
+    }
 
     void openPhotos() { startActivity(new Intent(this, PhotosActivity.class)); }
 
     void onLookChanged() {
-        date.setVisibility(Prefs.showDate(this) ? View.VISIBLE : View.GONE);
+        applyLook();
+        refreshStatus();
         if (!Prefs.glow(this)) glow.fadeOut();
         buildCards(true);
     }
@@ -752,6 +860,9 @@ public class HomeActivity extends Activity {
         lastBatt = batt; lastCharging = charging; lastWifi = wifi; lastEth = eth;
         status.set(wifi, eth, batt, charging);
         refreshAudio();
+        boolean wx = Prefs.topWeather(this);
+        wxView.set(wx ? Weather.code(this) : -1, Weather.temp(this), Weather.day(this));
+        if (wx) Weather.refresh(this, new Runnable() { @Override public void run() { refreshStatus(); } });
     }
 
     private long demoChargingUntil = 0, demoBattUntil = 0;
@@ -825,6 +936,7 @@ public class HomeActivity extends Activity {
         HomeButton.checkPending(this);
         backdrop.apply();
         backdrop.resume();
+        glowForBackground();
         Power.restoreAfterStart(this);
         buildCards(false);
         refreshClock();
@@ -877,6 +989,16 @@ public class HomeActivity extends Activity {
         try { unregisterReceiver(pkgs); } catch (Exception ignored) {}
         if (battObs != null) getContentResolver().unregisterContentObserver(battObs);
         ((android.media.AudioManager) getSystemService(AUDIO_SERVICE)).unregisterAudioDeviceCallback(audioCb);
+    }
+
+    @Override public boolean onKeyDown(int code, KeyEvent e) {
+        // status bar hidden: "up" past the top of the screen opens the quick panel instead
+        if (code == KeyEvent.KEYCODE_DPAD_UP && Prefs.statusPos(this) == 2 && !panel.isOpen()
+                && movingCell == null && content.getVisibility() != View.VISIBLE && homeAsk == null) {
+            openPanel();
+            return true;
+        }
+        return super.onKeyDown(code, e);
     }
 
     @Override public void onBackPressed() {
@@ -934,11 +1056,18 @@ public class HomeActivity extends Activity {
 
         @Override protected void onDraw(Canvas canvas) {
             if (cx < 0 || Color.alpha(color) == 0) return;
-            float rad = getWidth() * 0.28f;
-            int a = Math.round(Color.alpha(color) / 255f * 60);
-            int base = Color.argb(a, Color.red(color), Color.green(color), Color.blue(color));
-            p.setShader(new RadialGradient(cx, cy, rad, new int[]{base, base & 0x00FFFFFF}, null, Shader.TileMode.CLAMP));
-            canvas.drawCircle(cx, cy, rad, p);
+            // a wide, soft ellipse that fades out slowly (a plain circle looked like a disc)
+            float rad = getWidth() * 0.30f;
+            int a = Math.round(Color.alpha(color) / 255f * 56 * ambientK);
+            int r = Color.red(color), g = Color.green(color), b = Color.blue(color);
+            p.setShader(new RadialGradient(0, 0, rad, new int[]{Color.argb(a, r, g, b), Color.argb(a * 6 / 10, r, g, b),
+                    Color.argb(a * 22 / 100, r, g, b), Color.argb(a * 5 / 100, r, g, b), Color.argb(0, r, g, b)},
+                    new float[]{0f, 0.28f, 0.58f, 0.82f, 1f}, Shader.TileMode.CLAMP));
+            canvas.save();
+            canvas.translate(cx, cy);
+            canvas.scale(1.9f, 0.8f);
+            canvas.drawCircle(0, 0, rad, p);
+            canvas.restore();
         }
     }
 
@@ -981,7 +1110,7 @@ public class HomeActivity extends Activity {
             float cx = card.getLeft() + card.getWidth() / 2f, cy = card.getTop() + card.getHeight() / 2f;
             c.save();
             c.scale(s, s, cx, cy);
-            paint.setAlpha(Math.round(255 * level));
+            paint.setAlpha(Math.round(255 * level * haloK));
             c.drawBitmap(bmp, card.getLeft() - margin, card.getTop() - margin, paint);
             c.restore();
             if (anim == null || !anim.isRunning()) return;

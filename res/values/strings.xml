@@ -137,8 +137,7 @@
     <string name="glow_sub">Coloured light around the selected app</string>
     <string name="show_date">Show date</string>
     <string name="background">Background</string>
-    <string name="bg_black">Black</string>
-    <string name="bg_black_sub">Best for glasses</string>
+    <string name="bg_black">No background</string>
     <string name="bg_app">App colour</string>
     <string name="bg_app_sub">Changes with the selected app</string>
     <string name="bg_color">Custom colour</string>
@@ -166,4 +165,23 @@
     <string name="photos_saving">Setting the background…</string>
     <string name="photos_error">Couldn\'t open that photo</string>
     <string name="bg_loading">Loading…</string>
+    <string name="bg_pinned">Set as background</string>
+    <string name="bg_pick_hint">Left / right: another picture · Hold OK: keep this one as your background</string>
+    <string name="top_bar">Status bar</string>
+    <string name="tb_clock">Time</string>
+    <string name="tb_date">Date</string>
+    <string name="tb_weather">Weather</string>
+    <string name="tb_weather_sub">Next to the time · approximate location from your connection</string>
+    <string name="tb_battery">Battery</string>
+    <string name="tb_net">Network</string>
+    <string name="tb_net_sub">Wi-Fi or cable</string>
+    <string name="tb_audio">Audio output</string>
+    <string name="tb_audio_sub">Bluetooth or headphones, when connected</string>
+    <string name="apps_pos">App position</string>
+    <string name="pos_top">Top</string>
+    <string name="pos_center">Centre</string>
+    <string name="pos_bottom">Bottom</string>
+    <string name="pos_hidden">Hidden</string>
+    <string name="status_pos">Position</string>
+    <string name="status_hidden_hint">With the bar hidden, press up on the home screen to open settings</string>
 </resources>
