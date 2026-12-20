@@ -12,7 +12,6 @@ import android.view.accessibility.AccessibilityEvent;
  * launcher ever reaches the foreground (boot, apps firing a HOME intent) jump to ours.
  */
 public class HomeKeyService extends AccessibilityService {
-    static final String STOCK = "com.google.android.apps.tv.launcherx";
     private long lastLaunch;
 
     private void goHome() {
@@ -35,7 +34,7 @@ public class HomeKeyService extends AccessibilityService {
     @Override public void onAccessibilityEvent(AccessibilityEvent ev) {
         if (Prefs.stockMode(this)) return;
         if (ev.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
-                && ev.getPackageName() != null && STOCK.contentEquals(ev.getPackageName())) {
+                && ev.getPackageName() != null && Ui.stockHome(this).contentEquals(ev.getPackageName()) && !Ui.stockHome(this).isEmpty()) {
             goHome();
         }
     }
@@ -48,7 +47,7 @@ public class HomeKeyService extends AccessibilityService {
     /** Switch to the stock Google TV Home; opening AR Home again switches back. */
     static void openStock(android.content.Context c) {
         Prefs.setStockMode(c, true);
-        Intent i = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setPackage(STOCK)
+        Intent i = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setPackage(Ui.stockHome(c))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         try { c.startActivity(i); } catch (Exception e) {
             Prefs.setStockMode(c, false);

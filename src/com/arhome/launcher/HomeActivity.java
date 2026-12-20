@@ -122,8 +122,20 @@ public class HomeActivity extends Activity {
         centre.setOrientation(LinearLayout.VERTICAL);
         centre.setGravity(Gravity.CENTER_HORIZONTAL);
         centre.setClipChildren(false);
-        scroller = new HorizontalScrollView(this);
+        scroller = new HorizontalScrollView(this) {
+            // when the row is wider than the screen, keep the focused app centred (the sharpest part of
+            // the glasses' image) instead of letting it slide to the soft edge
+            @Override public void requestChildFocus(View child, View focused) {
+                super.requestChildFocus(child, focused);
+                centreOn(focused);
+            }
+            @Override public boolean requestChildRectangleOnScreen(View child, android.graphics.Rect r, boolean immediate) {
+                return false; // scrolling is handled by centreOn()
+            }
+        };
         scroller.setHorizontalScrollBarEnabled(false);
+        scroller.setHorizontalFadingEdgeEnabled(true);   // hints at more apps off-screen
+        scroller.setFadingEdgeLength(Ui.dp(this, 48));
         scroller.setFillViewport(true);
         scroller.setClipChildren(false);
         scroller.setClipToPadding(false);
@@ -296,6 +308,7 @@ public class HomeActivity extends Activity {
         cell.setClipChildren(false);
         cell.setTag(pkg);
         cell.addView(card, new LinearLayout.LayoutParams(w, hgt));
+        card.setContentDescription(name);
         // no elevation shadow (it is lit from the top of the screen, so it falls down and sideways);
         // translationZ is kept only for z-order and the halo below is drawn evenly instead
         card.setOutlineSpotShadowColor(Color.TRANSPARENT);
@@ -335,6 +348,15 @@ public class HomeActivity extends Activity {
                 dimCells();
             }
         });
+    }
+
+    private void centreOn(View focused) {
+        View cell = focused;
+        while (cell != null && cell.getParent() != row) cell = cell.getParent() instanceof View ? (View) cell.getParent() : null;
+        if (cell == null) return;
+        int target = cell.getLeft() + cell.getWidth() / 2 - scroller.getWidth() / 2;
+        int max = Math.max(0, row.getWidth() - scroller.getWidth());
+        scroller.smoothScrollTo(Math.max(0, Math.min(max, target)), 0);
     }
 
     /** Unfocused cards fade back so only the focused one stands out. */
@@ -564,18 +586,6 @@ public class HomeActivity extends Activity {
 
     void onLabelsChanged() { buildCards(true); }
 
-    String batterySummary() {
-        if (lastBatt < 0) return getString(R.string.battery);
-        StringBuilder s = new StringBuilder(getString(R.string.battery)).append(' ').append(lastBatt).append("%  ·  ");
-        if (lastCharging) s.append(getString(lastBatt >= 100 ? R.string.charged : R.string.charging));
-        else {
-            s.append(getString(R.string.on_battery));
-            int m = BatteryEstimate.minutesLeft(this, lastBatt);
-            if (m > 0) s.append("  ·  ").append(getString(R.string.remaining, duration(this, m)));
-        }
-        return s.toString();
-    }
-
     String wifiSummary() {
         if (lastEth) return getString(R.string.ethernet);
         if (lastWifi < 0) return getString(R.string.disconnected);
@@ -591,7 +601,7 @@ public class HomeActivity extends Activity {
 
     private void refreshClock() {
         Date now = new Date();
-        boolean h12 = "12".equals(Settings.System.getString(getContentResolver(), Settings.System.TIME_12_24));
+        boolean h12 = !DateFormat.is24HourFormat(this);
         clock.setText(DateFormat.format(h12 ? "h:mm a" : "HH:mm", now));
         Locale l = getResources().getConfiguration().getLocales().get(0);
         String d = new java.text.SimpleDateFormat(DateFormat.getBestDateTimePattern(l, "EEEEdMMMM"), l).format(now);
@@ -615,7 +625,6 @@ public class HomeActivity extends Activity {
             } else charging = false;
         }
         if (System.currentTimeMillis() < demoChargingUntil) charging = true;
-        if (batt >= 0) BatteryEstimate.sample(this, batt, charging);
 
         int wifi = -1;
         boolean eth = false;

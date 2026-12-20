@@ -103,6 +103,7 @@ abstract class GridActivity extends Activity {
             cellView.setOrientation(LinearLayout.VERTICAL);
             cellView.setClipChildren(false);
             c.card = Ui.card(this, c.pkg, w, h);
+            c.card.setContentDescription(ri.loadLabel(pm));
             FrameLayout wrap = new FrameLayout(this);
             wrap.setClipChildren(false);
             wrap.addView(c.card, new FrameLayout.LayoutParams(w, h));

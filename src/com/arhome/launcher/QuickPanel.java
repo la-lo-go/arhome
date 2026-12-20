@@ -169,7 +169,7 @@ public class QuickPanel extends FrameLayout {
                 @Override public void run() { saverPage(); }
             });
         }
-        if (Ui.usable(c, HomeKeyService.STOCK)) {
+        if (!Ui.stockHome(c).isEmpty() && Ui.usable(c, Ui.stockHome(c))) {
             action(IconView.HOME, c.getString(R.string.use_stock), c.getString(R.string.use_stock_sub), new Runnable() {
                 @Override public void run() { close(); HomeKeyService.openStock(c); }
             });

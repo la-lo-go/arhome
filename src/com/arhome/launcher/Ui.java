@@ -295,6 +295,23 @@ final class Ui {
         return out;
     }
 
+    private static String stockHome;
+
+    /** The device's own launcher (Google TV, Android TV, Fire TV...): the highest-priority HOME that isn't us or a setup/fallback screen. */
+    static String stockHome(Context c) {
+        if (stockHome != null) return stockHome;
+        List<ResolveInfo> homes = c.getPackageManager().queryIntentActivities(
+                new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0);
+        ResolveInfo best = null;
+        for (ResolveInfo ri : homes) {
+            String p = ri.activityInfo.packageName, n = ri.activityInfo.name;
+            if (p.equals(c.getPackageName()) || p.contains("setup") || n.contains("FallbackHome") || n.contains("Recovery")) continue;
+            if (best == null || ri.priority > best.priority) best = ri;
+        }
+        stockHome = best == null ? "" : best.activityInfo.packageName;
+        return stockHome;
+    }
+
     static ComponentName cn(ResolveInfo ri) {
         return new ComponentName(ri.activityInfo.packageName, ri.activityInfo.name);
     }

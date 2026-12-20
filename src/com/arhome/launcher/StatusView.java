@@ -35,6 +35,10 @@ public class StatusView extends View {
 
     void set(int wifi, boolean eth, int batt, boolean chg) {
         wifiLevel = wifi; ethernet = eth; battery = batt; charging = chg;
+        StringBuilder cd = new StringBuilder(getContext().getString(R.string.quick_settings));
+        if (batt >= 0) cd.append(", ").append(batt).append('%');
+        if (chg) cd.append(", ").append(getContext().getString(R.string.charging));
+        setContentDescription(cd);
         invalidate();
     }
 
