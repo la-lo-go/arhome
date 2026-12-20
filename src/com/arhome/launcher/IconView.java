@@ -9,7 +9,8 @@ public class IconView extends View {
     static final int SUN = 0, SPEAKER = 1, EYE = 2, MOON = 3, WIFI = 4, BT = 5, LABELS = 6, GRID = 7,
             GEAR = 8, TIMER = 9, POWER = 10, HELP = 11, PLUS = 12, BATTERY = 13, HEADPHONES = 14,
             CHECK = 15, BACK = 16, OPEN = 17, MINUS = 18, INFO = 19, HOME = 20, IMAGE = 21,
-            PLAY = 22, PAUSE = 23, REW = 24, FWD = 25, LINK = 26, SLIDERS = 27, CALENDAR = 28, GLOW = 29, DOWN = 30, CLOUD = 31, BAR = 32, CLOCK = 33;
+            PLAY = 22, PAUSE = 23, REW = 24, FWD = 25, LINK = 26, SLIDERS = 27, CALENDAR = 28, GLOW = 29, DOWN = 30, CLOUD = 31, BAR = 32, CLOCK = 33,
+            MOTION = 34, PAINTING = 35, LANDSCAPE = 36, FOLDER = 37, PIN = 38;
 
     private int type;
 
@@ -264,6 +265,48 @@ public class IconView extends View {
             case LINK:
                 r.set(cx - 10 * u, cy - 4 * u, cx + 1 * u, cy + 4 * u); c.drawRoundRect(r, 4 * u, 4 * u, p);
                 r.set(cx - 1 * u, cy - 4 * u, cx + 10 * u, cy + 4 * u); c.drawRoundRect(r, 4 * u, 4 * u, p);
+                break;
+            case MOTION:
+                for (int i = 0; i < 3; i++) {
+                    float y = cy + (i - 1) * 6 * u, x0 = cx - 10 * u + (i == 1 ? 0 : 3 * u), x1 = cx + 3 * u - (i == 1 ? 0 : 3 * u);
+                    c.drawLine(x0, y, x1, y, p);
+                }
+                path.reset();
+                path.moveTo(cx + 3 * u, cy - 5 * u); path.lineTo(cx + 10 * u, cy); path.lineTo(cx + 3 * u, cy + 5 * u);
+                c.drawPath(path, p);
+                break;
+            case PAINTING:
+                r.set(cx - 9 * u, cy - 9 * u, cx + 9 * u, cy + 4 * u);
+                c.drawRoundRect(r, 1.5f * u, 1.5f * u, p);
+                r.set(cx - 5.5f * u, cy - 5.5f * u, cx + 5.5f * u, cy + 0.5f * u);
+                c.drawRect(r, p);
+                c.drawLine(cx - 5 * u, cy + 4 * u, cx - 8 * u, cy + 10 * u, p);
+                c.drawLine(cx + 5 * u, cy + 4 * u, cx + 8 * u, cy + 10 * u, p);
+                c.drawLine(cx, cy + 4 * u, cx, cy + 10 * u, p);
+                break;
+            case LANDSCAPE:
+                c.drawLine(cx - 10 * u, cy + 8 * u, cx + 10 * u, cy + 8 * u, p);
+                r.set(cx - 5 * u, cy - 1 * u, cx + 5 * u, cy + 9 * u);
+                c.drawArc(r, 180, 180, false, p);                   // sun on the horizon
+                for (int i = 1; i <= 3; i++) {
+                    double a = Math.PI + Math.PI / 4 * i;
+                    c.drawLine(cx + (float) Math.cos(a) * 7.5f * u, cy + 4 * u + (float) Math.sin(a) * 7.5f * u,
+                            cx + (float) Math.cos(a) * 10f * u, cy + 4 * u + (float) Math.sin(a) * 10f * u, p);
+                }
+                break;
+            case FOLDER:
+                path.reset();
+                path.moveTo(cx - 10 * u, cy - 6 * u); path.lineTo(cx - 3.5f * u, cy - 6 * u); path.lineTo(cx - 1 * u, cy - 3 * u);
+                path.lineTo(cx + 10 * u, cy - 3 * u); path.lineTo(cx + 10 * u, cy + 8 * u); path.lineTo(cx - 10 * u, cy + 8 * u); path.close();
+                c.drawPath(path, p);
+                break;
+            case PIN:
+                path.reset();
+                path.moveTo(cx - 3.5f * u, cy - 9 * u); path.lineTo(cx + 3.5f * u, cy - 9 * u);
+                path.lineTo(cx + 3 * u, cy - 2 * u); path.lineTo(cx + 6 * u, cy + 1 * u); path.lineTo(cx - 6 * u, cy + 1 * u);
+                path.lineTo(cx - 3 * u, cy - 2 * u); path.close();
+                c.drawPath(path, p);
+                c.drawLine(cx, cy + 1 * u, cx, cy + 10 * u, p);
                 break;
             case BATTERY:
                 r.set(cx - 9 * u, cy - 5 * u, cx + 7 * u, cy + 5 * u);

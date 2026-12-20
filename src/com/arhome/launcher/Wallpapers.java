@@ -40,17 +40,18 @@ final class Wallpapers {
 
     static File file(Context c, int mode) { return new File(c.getFilesDir(), "bg_" + mode + ".jpg"); }
 
-    /** Keeps the current daily picture as the fixed background (it no longer changes with the day). */
+    /** Keeps the current daily picture as the fixed "pinned" background (it no longer changes with the day). */
     static boolean pin(Context c, int mode) {
         try {
             File src = file(c, mode);
             if (!src.exists()) return false;
             try (java.io.FileInputStream in = new java.io.FileInputStream(src);
-                 FileOutputStream out = new FileOutputStream(file(c, Backdrop.PHOTO))) {
+                 FileOutputStream out = new FileOutputStream(file(c, Backdrop.PINNED))) {
                 byte[] buf = new byte[16384];
                 int n;
                 while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
             }
+            Prefs.setWallCaption(c, Backdrop.PINNED, Prefs.wallCaption(c, mode));
             return true;
         } catch (Exception e) { return false; }
     }

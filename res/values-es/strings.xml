@@ -147,6 +147,11 @@
     <string name="bg_art_sub">Art Institute of Chicago · dominio público</string>
     <string name="bg_photo">Foto del dispositivo</string>
     <string name="bg_photo_sub">Elige una foto</string>
+    <string name="bg_pinned_pic">Imagen fijada</string>
+    <string name="bg_pinned_sub">Guardada de una imagen del día</string>
+    <string name="accent_from_bg">Del fondo</string>
+    <string name="accent_from_bg_sub">Color tomado de la imagen</string>
+    <string name="accent_from_bg_off">Requiere un fondo de imagen</string>
     <string name="bg_motion">Movimiento</string>
     <string name="bg_motion_sub">Movimiento lento del fondo</string>
     <string name="bg_dim">Oscurecer</string>

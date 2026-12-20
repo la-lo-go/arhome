@@ -35,11 +35,17 @@ final class Ui {
     static final int[] ACCENTS = {0, 0xFF5CD3F2, 0xFF7AA7FF, 0xFFB794FF, 0xFFFF86BF, 0xFFFFB454, 0xFF6EE7A8, 0xFFE8E8EC};
     static final int DEFAULT_ACCENT = 1;
     static final int ACCENT_CUSTOM = ACCENTS.length;     // index stored when the user picked their own colour
+    static final int ACCENT_BG = ACCENTS.length + 1;     // index stored for "from background"
 
     static void refreshAccent(Context c) {
         ringStyle = Prefs.ringStyle(c);
         int i = Prefs.accent(c);
         if (i == ACCENT_CUSTOM) { ACCENT = Prefs.accentCustom(c); return; }
+        if (i == ACCENT_BG) {
+            int d = Prefs.bgDominant(c);
+            ACCENT = d != 0 && Backdrop.isPhoto(Prefs.bgMode(c)) ? d : ACCENTS[DEFAULT_ACCENT];
+            return;
+        }
         if (i <= 0 || i >= ACCENTS.length) i = DEFAULT_ACCENT;
         ACCENT = ACCENTS[i];
     }

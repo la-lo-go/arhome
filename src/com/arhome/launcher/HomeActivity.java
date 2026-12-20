@@ -83,6 +83,7 @@ public class HomeActivity extends Activity {
         root.setBackgroundColor(Color.BLACK); // black = transparent on birdbath glasses
         backdrop = new Backdrop(this);
         root.addView(backdrop, new FrameLayout.LayoutParams(-1, -1));
+        backdrop.onAccent = new Runnable() { @Override public void run() { onAccentChanged(); } };
         main = new FrameLayout(this);
         main.setClipChildren(false);
         root.addView(main, new FrameLayout.LayoutParams(-1, -1));

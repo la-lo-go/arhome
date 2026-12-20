@@ -578,6 +578,7 @@ public class QuickPanel extends FrameLayout {
 
     private String accentName(Context c, int i) {
         if (i == Ui.ACCENT_CUSTOM) return c.getString(R.string.accent_custom);
+        if (i == Ui.ACCENT_BG) return c.getString(R.string.accent_from_bg);
         return c.getString(ACCENT_NAMES[i > 0 && i < ACCENT_NAMES.length ? i : Ui.DEFAULT_ACCENT]);
     }
 
@@ -785,6 +786,7 @@ public class QuickPanel extends FrameLayout {
             case Backdrop.DAILY: return c.getString(R.string.bg_daily);
             case Backdrop.ART: return c.getString(R.string.bg_art);
             case Backdrop.PHOTO: return c.getString(R.string.bg_photo);
+            case Backdrop.PINNED: return c.getString(R.string.bg_pinned_pic);
             default: return c.getString(R.string.bg_black);
         }
     }
@@ -804,7 +806,7 @@ public class QuickPanel extends FrameLayout {
         final int mode = Prefs.bgMode(c);
         View first = null;
         if (mode != Backdrop.BLACK) {
-            first = toggle(IconView.SLIDERS, c.getString(R.string.bg_motion), c.getString(R.string.bg_motion_sub), Prefs.bgMotion(c), new Toggle() {
+            first = toggle(IconView.MOTION, c.getString(R.string.bg_motion), c.getString(R.string.bg_motion_sub), Prefs.bgMotion(c), new Toggle() {
                 @Override public boolean flip(boolean v) { Prefs.setBgMotion(c, v); host.onBackdropChanged(); return true; }
             });
             final View dimRow = action(IconView.SUN, c.getString(R.string.bg_dim), c.getString(DIM_NAMES[Prefs.bgDim(c)]), null);
@@ -841,11 +843,13 @@ public class QuickPanel extends FrameLayout {
         });
         if (colorRow != sel) { leadSwatch(colorRow, Prefs.bgColor(c)); }
         sel = mode == Backdrop.COLOR ? colorRow : sel;
-        sel = bgOption(IconView.IMAGE, Backdrop.DAILY, c.getString(R.string.bg_daily), wallSub(c, Backdrop.DAILY, R.string.bg_daily_sub), mode, sel, null);
+        sel = bgOption(IconView.LANDSCAPE, Backdrop.DAILY, c.getString(R.string.bg_daily), wallSub(c, Backdrop.DAILY, R.string.bg_daily_sub), mode, sel, null);
         if (mode == Backdrop.DAILY) picker(sel, Backdrop.DAILY);
-        sel = bgOption(IconView.IMAGE, Backdrop.ART, c.getString(R.string.bg_art), wallSub(c, Backdrop.ART, R.string.bg_art_sub), mode, sel, null);
+        sel = bgOption(IconView.PAINTING, Backdrop.ART, c.getString(R.string.bg_art), wallSub(c, Backdrop.ART, R.string.bg_art_sub), mode, sel, null);
         if (mode == Backdrop.ART) picker(sel, Backdrop.ART);
-        sel = bgOption(IconView.IMAGE, Backdrop.PHOTO, c.getString(R.string.bg_photo), c.getString(R.string.bg_photo_sub), mode, sel, new Runnable() {
+        if (Wallpapers.file(c, Backdrop.PINNED).exists() || mode == Backdrop.PINNED)
+            sel = bgOption(IconView.PIN, Backdrop.PINNED, c.getString(R.string.bg_pinned_pic), wallSub(c, Backdrop.PINNED, R.string.bg_pinned_sub), mode, sel, null);
+        sel = bgOption(IconView.FOLDER, Backdrop.PHOTO, c.getString(R.string.bg_photo), c.getString(R.string.bg_photo_sub), mode, sel, new Runnable() {
             @Override public void run() { close(); host.openPhotos(); }
         });
         if (mode == Backdrop.DAILY || mode == Backdrop.ART) hint(c.getString(R.string.bg_pick_hint), Ui.TEXT_DIM);
@@ -876,11 +880,11 @@ public class QuickPanel extends FrameLayout {
         r.setOnLongClickListener(new OnLongClickListener() {
             @Override public boolean onLongClick(View v) {
                 if (!Wallpapers.pin(c, which)) return true;
-                Prefs.setBgMode(c, Backdrop.PHOTO);
+                Prefs.setBgMode(c, Backdrop.PINNED);
                 host.onBackdropChanged();
                 android.widget.Toast.makeText(c, R.string.bg_pinned, android.widget.Toast.LENGTH_SHORT).show();
                 backgroundPage();
-                focusTitle(c.getString(R.string.bg_photo));
+                focusTitle(c.getString(R.string.bg_pinned_pic));
                 return true;
             }
         });
@@ -1078,6 +1082,18 @@ public class QuickPanel extends FrameLayout {
         if (cur == Ui.ACCENT_CUSTOM) chosen = custom;
         list.addView(rowv, new LinearLayout.LayoutParams(-1, -2));
         list.addView(name, new LinearLayout.LayoutParams(-1, -2));
+        final boolean img = Backdrop.isPhoto(Prefs.bgMode(c));
+        View fromBg = action(IconView.IMAGE, c.getString(R.string.accent_from_bg),
+                c.getString(img ? R.string.accent_from_bg_sub : R.string.accent_from_bg_off), img ? new Runnable() {
+            @Override public void run() {
+                Prefs.setAccent(c, Ui.ACCENT_BG);
+                Ui.refreshAccent(c);
+                host.onAccentChanged();
+                accentPage();
+            }
+        } : null);
+        if (!img) fromBg.setAlpha(0.4f);
+        if (cur == Ui.ACCENT_BG) { attach(checkMark(c)); chosen = fromBg; }
         if (chosen != null) chosen.requestFocus();
     }
 
