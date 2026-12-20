@@ -64,15 +64,14 @@
     <string name="out_active">Playing here</string>
     <string name="out_available">Connected</string>
     <string name="out_auto">Android plays through the most recently connected output. Pair headphones to switch to them.</string>
-    <string name="idle_off">Turn off when idle</string>
-    <string name="idle_after">After %1$s without use</string>
+    <string name="idle_off">Auto turn-off</string>
+    <string name="idle_after">After %1$s of inactivity</string>
     <string name="never">Never</string>
     <string name="screensaver">Screensaver</string>
     <string name="saver_none">None</string>
     <string name="saver_none_sub">The screen just turns off when idle</string>
     <string name="saver_ambient">Google Ambient</string>
     <string name="saver_ambient_sub">Google Photos, art and nature photos</string>
-    <string name="saver_jellyfin_sub">Backdrops from your library</string>
     <string name="saver_colors">Colours</string>
     <string name="saver_options">Options</string>
     <string name="saver_start">Starts after</string>
@@ -83,4 +82,9 @@
     <string name="back_to_arhome">AR Home is your Home screen again</string>
     <string name="out_choose">Switch output</string>
     <string name="out_choose_sub">Choose between connected outputs</string>
+    <string name="screen_power">Screen and power</string>
+    <string name="system">System</string>
+    <string name="saver_now">Start now</string>
+    <string name="saver_now_sub">Starts after a few seconds without touching the remote</string>
+    <string name="saver_now_toast">Put the remote down: the screensaver starts in about 10 seconds</string>
 </resources>

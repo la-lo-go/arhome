@@ -663,6 +663,7 @@ public class HomeActivity extends Activity {
             android.widget.Toast.makeText(this, R.string.back_to_arhome, android.widget.Toast.LENGTH_LONG).show();
         }
         BootReceiver.ensureHomeService(this);
+        Power.restoreAfterStart(this);
         buildCards(false);
         refreshClock();
         refreshStatus();

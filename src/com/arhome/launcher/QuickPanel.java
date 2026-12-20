@@ -65,7 +65,14 @@ public class QuickPanel extends FrameLayout {
                 android.graphics.Rect e = new android.graphics.Rect(r);
                 e.top = Math.max(0, e.top - m);
                 e.bottom = Math.min(getChildAt(0).getHeight(), e.bottom + m);
-                return super.computeScrollDeltaToGetChildRectOnScreen(e);
+                int delta = super.computeScrollDeltaToGetChildRectOnScreen(e);
+                // if only a sliver would be left before an end, go all the way now, so the last
+                // (or first) row never causes a small extra shift
+                int y = getScrollY() + delta, max = Math.max(0, getChildAt(0).getHeight() - getHeight());
+                int snap = Ui.dp(getContext(), 40);
+                if (delta > 0 && max - y < snap) delta = max - getScrollY();
+                if (delta < 0 && y < snap) delta = -getScrollY();
+                return delta;
             }
         };
         sv.setVerticalScrollBarEnabled(false);
@@ -157,6 +164,41 @@ public class QuickPanel extends FrameLayout {
         });
 
         // ---- home screen ----
+        // ---- screen & power ----
+        boolean saver = Power.canWrite(c) && !Power.savers(c).isEmpty();
+        if (saver || SleepReceiver.available(c) || Power.canWrite(c)) section(c.getString(R.string.screen_power));
+        if (saver) {
+            action(IconView.IMAGE, c.getString(R.string.screensaver), saverText(c), new Runnable() {
+                @Override public void run() { saverPage(); }
+            });
+        }
+        if (SleepReceiver.available(c)) {
+            final View timer = action(IconView.TIMER, c.getString(R.string.sleep_timer), timerText(c), null);
+            timer.setOnClickListener(new OnClickListener() {
+                @Override public void onClick(View v) {
+                    int left = SleepReceiver.minutesLeft(c), next = 0;
+                    for (int m : SleepReceiver.OPTIONS_MIN) if (m > left) { next = m; break; }
+                    SleepReceiver.schedule(c, next);
+                    ((TextView) timer.getTag()).setText(timerText(c));
+                }
+            });
+        }
+        if (Power.canWrite(c)) {
+            final View idle = action(IconView.MOON, c.getString(R.string.idle_off), idleText(c), null);
+            idle.setOnClickListener(new OnClickListener() {
+                @Override public void onClick(View v) {
+                    Power.setIdleOff(c, next(IDLE_MIN, Power.idleOff(c)));
+                    ((TextView) idle.getTag()).setText(idleText(c));
+                }
+            });
+        }
+        if (SleepReceiver.available(c)) {
+            action(IconView.POWER, c.getString(R.string.sleep_now), c.getString(R.string.sleep_now_sub), new Runnable() {
+                @Override public void run() { close(); SleepReceiver.sleepNow(c); }
+            });
+        }
+
+        // ---- home screen ----
         section(c.getString(R.string.launcher));
         toggle(IconView.LABELS, c.getString(R.string.show_labels), null, Prefs.showLabels(c), new Toggle() {
             @Override public boolean flip(boolean v) { Prefs.setShowLabels(c, v); host.onLabelsChanged(); return true; }
@@ -164,39 +206,12 @@ public class QuickPanel extends FrameLayout {
         action(IconView.GRID, c.getString(R.string.edit_home), null, new Runnable() {
             @Override public void run() { host.openPicker(); }
         });
-        if (Power.canWrite(c) && !Power.savers(c).isEmpty()) {
-            action(IconView.IMAGE, c.getString(R.string.screensaver), saverText(c), new Runnable() {
-                @Override public void run() { saverPage(); }
-            });
-        }
+
+        // ---- system ----
+        section(c.getString(R.string.system));
         if (!Ui.stockHome(c).isEmpty() && Ui.usable(c, Ui.stockHome(c))) {
             action(IconView.HOME, c.getString(R.string.use_stock), c.getString(R.string.use_stock_sub), new Runnable() {
                 @Override public void run() { close(); HomeKeyService.openStock(c); }
-            });
-        }
-        if (SleepReceiver.available(c)) {
-            final TextView[] sub = new TextView[1];
-            View timer = action(IconView.TIMER, c.getString(R.string.sleep_timer), timerText(c), null);
-            sub[0] = (TextView) timer.getTag();
-            timer.setOnClickListener(new OnClickListener() {
-                @Override public void onClick(View v) {
-                    int left = SleepReceiver.minutesLeft(c), next = 0;
-                    for (int m : SleepReceiver.OPTIONS_MIN) if (m > left) { next = m; break; }
-                    SleepReceiver.schedule(c, next);
-                    sub[0].setText(timerText(c));
-                }
-            });
-            if (Power.canWrite(c)) {
-                final View idle = action(IconView.MOON, c.getString(R.string.idle_off), idleText(c), null);
-                idle.setOnClickListener(new OnClickListener() {
-                    @Override public void onClick(View v) {
-                        Power.setIdleOff(c, next(IDLE_MIN, Power.idleOff(c)));
-                        ((TextView) idle.getTag()).setText(idleText(c));
-                    }
-                });
-            }
-            action(IconView.POWER, c.getString(R.string.sleep_now), c.getString(R.string.sleep_now_sub), new Runnable() {
-                @Override public void run() { close(); SleepReceiver.sleepNow(c); }
             });
         }
         action(IconView.GEAR, c.getString(R.string.system_settings), null, settings(Settings.ACTION_SETTINGS));
@@ -246,6 +261,13 @@ public class QuickPanel extends FrameLayout {
         }
         if (cur != null) {
             section(c.getString(R.string.saver_options));
+            action(IconView.OPEN, c.getString(R.string.saver_now), c.getString(R.string.saver_now_sub), new Runnable() {
+                @Override public void run() {
+                    close();
+                    Power.startSaverSoon(c);
+                    android.widget.Toast.makeText(c, R.string.saver_now_toast, android.widget.Toast.LENGTH_LONG).show();
+                }
+            });
             final View delay = action(IconView.TIMER, c.getString(R.string.saver_start), HomeActivity.duration(c, Power.saverDelay(c)), null);
             delay.setOnClickListener(new OnClickListener() {
                 @Override public void onClick(View v) {
@@ -256,7 +278,7 @@ public class QuickPanel extends FrameLayout {
             for (final ServiceInfo si : Power.savers(c)) {
                 if (!new ComponentName(si.packageName, si.name).equals(cur)) continue;
                 final Intent set = Power.saverSettings(c, si);
-                if (set != null) action(IconView.GEAR, c.getString(R.string.saver_customize), Power.saverDesc(c, si), new Runnable() {
+                if (set != null) action(IconView.GEAR, c.getString(R.string.saver_customize), null, new Runnable() {
                     @Override public void run() { try { c.startActivity(set); } catch (Exception ignored) {} }
                 });
             }

@@ -63,15 +63,14 @@
     <string name="out_active">Sonando aquí</string>
     <string name="out_available">Conectado</string>
     <string name="out_auto">Android usa la última salida conectada. Empareja unos auriculares para cambiar a ellos.</string>
-    <string name="idle_off">Apagar si no se usa</string>
-    <string name="idle_after">Tras %1$s sin usar</string>
+    <string name="idle_off">Apagado automático</string>
+    <string name="idle_after">Tras %1$s de inactividad</string>
     <string name="never">Nunca</string>
     <string name="screensaver">Salvapantallas</string>
     <string name="saver_none">Ninguno</string>
     <string name="saver_none_sub">La pantalla solo se apaga al no usarla</string>
     <string name="saver_ambient">Ambient de Google</string>
     <string name="saver_ambient_sub">Google Fotos, arte y fotos de naturaleza</string>
-    <string name="saver_jellyfin_sub">Fondos de tu biblioteca</string>
     <string name="saver_colors">Colores</string>
     <string name="saver_options">Opciones</string>
     <string name="saver_start">Empieza tras</string>
@@ -82,4 +81,9 @@
     <string name="back_to_arhome">AR Home vuelve a ser tu pantalla de inicio</string>
     <string name="out_choose">Cambiar salida</string>
     <string name="out_choose_sub">Elige entre las salidas conectadas</string>
+    <string name="screen_power">Pantalla y energía</string>
+    <string name="system">Sistema</string>
+    <string name="saver_now">Ver ahora</string>
+    <string name="saver_now_sub">Empieza a los pocos segundos de soltar el mando</string>
+    <string name="saver_now_toast">Suelta el mando: el salvapantallas empieza en unos 10 segundos</string>
 </resources>

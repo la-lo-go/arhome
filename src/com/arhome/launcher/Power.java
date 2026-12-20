@@ -86,14 +86,52 @@ final class Power {
         int off = idleOff(c);
         if (cn == null) {
             Settings.Secure.putInt(cr, SAVER_ON, 0);
+            Settings.Secure.putInt(cr, "screensaver_activate_on_sleep", 0);
             setScreenOff(cr, off);          // no screensaver: the screen simply turns off when idle
             return;
         }
         Settings.Secure.putString(cr, SAVER, cn.flattenToString());
         Settings.Secure.putInt(cr, SAVER_ON, 1);
+        // without this Android only dreams when docked: an idle timeout would just turn the screen off
+        Settings.Secure.putInt(cr, "screensaver_activate_on_sleep", 1);
         int delay = off == NEVER ? 10 : Math.max(1, Math.min(10, off / 2));
         if (saverDelay(c) == NEVER || (off != NEVER && saverDelay(c) >= off)) setScreenOff(cr, delay);
         Settings.Secure.putInt(cr, SLEEP, off == NEVER ? -1 : off * 60000);
+    }
+
+    /**
+     * "Start now": apps can't start a dream directly (that needs a system permission), so the idle
+     * timeout is dropped to Android's minimum (~10 s) and restored as soon as the dream starts.
+     */
+    static void startSaverSoon(Context ctx) {
+        final Context c = ctx.getApplicationContext();
+        final ContentResolver cr = c.getContentResolver();
+        final android.content.SharedPreferences sp = c.getSharedPreferences("arhome", Context.MODE_PRIVATE);
+        if (!sp.contains("saver_restore_ms"))
+            sp.edit().putInt("saver_restore_ms", Settings.System.getInt(cr, Settings.System.SCREEN_OFF_TIMEOUT, 300000)).commit();
+        Settings.Secure.putInt(cr, "screensaver_activate_on_sleep", 1);
+        Settings.System.putInt(cr, Settings.System.SCREEN_OFF_TIMEOUT, 10000);
+        final android.content.BroadcastReceiver[] rx = new android.content.BroadcastReceiver[1];
+        final Runnable restore = new Runnable() {
+            @Override public void run() {
+                restoreAfterStart(c);
+                try { c.unregisterReceiver(rx[0]); } catch (Exception ignored) {}
+            }
+        };
+        final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
+        rx[0] = new android.content.BroadcastReceiver() {
+            @Override public void onReceive(Context x, Intent i) { h.removeCallbacks(restore); restore.run(); }
+        };
+        c.registerReceiver(rx[0], new android.content.IntentFilter(Intent.ACTION_DREAMING_STARTED));
+        h.postDelayed(restore, 40000); // the user kept using the remote: give up and restore
+    }
+
+    /** Puts back the idle timeout changed by startSaverSoon() (also called on resume, in case we were killed). */
+    static void restoreAfterStart(Context c) {
+        android.content.SharedPreferences sp = c.getSharedPreferences("arhome", Context.MODE_PRIVATE);
+        if (!sp.contains("saver_restore_ms")) return;
+        Settings.System.putInt(c.getContentResolver(), Settings.System.SCREEN_OFF_TIMEOUT, sp.getInt("saver_restore_ms", 300000));
+        sp.edit().remove("saver_restore_ms").commit();
     }
 
     /** Installed screensavers (DreamService), Google's Ambient mode first. */
@@ -103,6 +141,7 @@ final class Power {
                 new Intent("android.service.dreams.DreamService"), PackageManager.GET_META_DATA)) {
             if (ri.serviceInfo == null || !ri.serviceInfo.applicationInfo.enabled) continue;
             if ((ri.serviceInfo.applicationInfo.flags & android.content.pm.ApplicationInfo.FLAG_SUSPENDED) != 0) continue;
+            if (ri.serviceInfo.packageName.startsWith("org.jellyfin")) continue; // needs its own server setup
             if (ri.serviceInfo.packageName.equals("com.google.android.apps.tv.dreamx")) out.add(0, ri.serviceInfo);
             else out.add(ri.serviceInfo);
         }
@@ -118,7 +157,6 @@ final class Power {
 
     static String saverDesc(Context c, ServiceInfo si) {
         if (si.packageName.equals("com.google.android.apps.tv.dreamx")) return c.getString(R.string.saver_ambient_sub);
-        if (si.packageName.equals("org.jellyfin.androidtv")) return c.getString(R.string.saver_jellyfin_sub);
         return null;
     }
 
