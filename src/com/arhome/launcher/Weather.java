@@ -5,13 +5,19 @@ import android.content.SharedPreferences;
 import android.os.Handler;
 import android.os.Looper;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
+
+import java.net.URLEncoder;
+import java.util.ArrayList;
+import java.util.List;
 
 import java.util.Locale;
 
 /**
- * Current weather for the top bar, with nothing to set up: the approximate location comes from the
- * public IP (ipwho.is, once a day) and the weather from Open-Meteo (every 30 min). Neither needs a key.
+ * Current weather next to the clock, with nothing to set up: the approximate location comes from the
+ * public IP (ipwho.is, once a day) unless a city was picked (Open-Meteo geocoding), and the weather from
+ * Open-Meteo (every 30 min). None of them needs a key.
  */
 final class Weather {
     private Weather() {}
@@ -43,11 +49,12 @@ final class Weather {
             @Override public void run() {
                 boolean ok = false;
                 try {
-                    if (now - sp.getLong("wx_loc_time", 0) > LOC_AGE || !sp.contains("wx_lat")) {
-                        JSONObject j = new JSONObject(new String(Wallpapers.get("https://ipwho.is/?fields=success,latitude,longitude", false), "UTF-8"));
+                    boolean manual = sp.getBoolean("wx_manual", false);
+                    if (!manual && (now - sp.getLong("wx_loc_time", 0) > LOC_AGE || !sp.contains("wx_lat") || !sp.contains("wx_auto_city"))) {
+                        JSONObject j = new JSONObject(new String(Wallpapers.get("https://ipwho.is/?fields=success,latitude,longitude,city", false), "UTF-8"));
                         if (!j.optBoolean("success")) throw new Exception("no location");
                         sp.edit().putFloat("wx_lat", (float) j.getDouble("latitude")).putFloat("wx_lon", (float) j.getDouble("longitude"))
-                                .putLong("wx_loc_time", now).apply();
+                                .putString("wx_auto_city", j.optString("city", "")).putLong("wx_loc_time", now).apply();
                     }
                     String unit = "US".equals(Locale.getDefault().getCountry()) ? "&temperature_unit=fahrenheit" : "";
                     String url = String.format(Locale.US, "https://api.open-meteo.com/v1/forecast?latitude=%.3f&longitude=%.3f&current=temperature_2m,weather_code,is_day%s",
@@ -67,6 +74,70 @@ final class Weather {
                 });
             }
         });
+    }
+
+    static boolean manual(Context c) { return Prefs.prefs(c).getBoolean("wx_manual", false); }
+
+    static String manualCity(Context c) { return Prefs.prefs(c).getString("wx_city", ""); }
+
+    static String autoCity(Context c) { return Prefs.prefs(c).getString("wx_auto_city", ""); }
+
+    /** Subtitle for the Location row: the chosen city, or "Automatic · <city from the IP>". */
+    static String placeLabel(Context c) {
+        if (manual(c)) return manualCity(c);
+        String a = autoCity(c), auto = c.getString(R.string.wx_loc_auto);
+        return a.isEmpty() ? auto : auto + " \u00B7 " + a;
+    }
+
+    static final class Place {
+        final String name, region;
+        final double lat, lon;
+        Place(String name, String region, double lat, double lon) { this.name = name; this.region = region; this.lat = lat; this.lon = lon; }
+    }
+
+    interface Results { void done(List<Place> found); }   // null on a network error
+
+    /** City search with Open-Meteo's geocoding API (no key). */
+    static void search(Context c, final String query, final Results cb) {
+        final String lang = Locale.getDefault().getLanguage();
+        Wallpapers.IO.execute(new Runnable() {
+            @Override public void run() {
+                List<Place> out = null;
+                try {
+                    String url = "https://geocoding-api.open-meteo.com/v1/search?count=6&format=json&language=" + lang
+                            + "&name=" + URLEncoder.encode(query, "UTF-8");
+                    JSONObject j = new JSONObject(new String(Wallpapers.get(url, false), "UTF-8"));
+                    JSONArray a = j.optJSONArray("results");
+                    out = new ArrayList<>();
+                    for (int i = 0; a != null && i < a.length(); i++) {
+                        JSONObject p = a.getJSONObject(i);
+                        StringBuilder reg = new StringBuilder();
+                        for (String k : new String[]{"admin1", "country"}) {
+                            String v = p.optString(k, "");
+                            if (v.isEmpty() || reg.indexOf(v) >= 0 || v.equals(p.optString("name"))) continue;
+                            if (reg.length() > 0) reg.append(", ");
+                            reg.append(v);
+                        }
+                        out.add(new Place(p.getString("name"), reg.toString(), p.getDouble("latitude"), p.getDouble("longitude")));
+                    }
+                } catch (Exception e) {
+                    android.util.Log.w("ARHome", "geocoding: " + e);
+                }
+                final List<Place> res = out;
+                MAIN.post(new Runnable() { @Override public void run() { cb.done(res); } });
+            }
+        });
+    }
+
+    static void setManual(Context c, Place p) {
+        Prefs.prefs(c).edit().putBoolean("wx_manual", true).putString("wx_city", p.name)
+                .putFloat("wx_lat", (float) p.lat).putFloat("wx_lon", (float) p.lon)
+                .remove("wx_time").remove("wx_try").apply();
+    }
+
+    static void setAuto(Context c) {
+        Prefs.prefs(c).edit().putBoolean("wx_manual", false).remove("wx_loc_time").remove("wx_lat")
+                .remove("wx_time").remove("wx_try").apply();
     }
 
     /** Forget the reading so the next refresh fetches straight away (used when the option is turned on). */

@@ -158,6 +158,7 @@ public class HomeActivity extends Activity {
         row.setClipChildren(false);
         row.setClipToPadding(false);
         row.setPadding(Ui.dp(this, 60), Ui.dp(this, 26), Ui.dp(this, 60), Ui.dp(this, 10));
+        row.setBackground(new HaloLayer());
         scroller.addView(row, new FrameLayout.LayoutParams(-1, -2));
         row.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
             @Override public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
@@ -240,6 +241,17 @@ public class HomeActivity extends Activity {
         b.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { startActivity(new Intent(HomeActivity.this, AppsActivity.class)); }
         });
+        b.setOnKeyListener(new View.OnKeyListener() {
+            @Override public boolean onKey(View v, int code, KeyEvent e) {
+                if (code == KeyEvent.KEYCODE_DPAD_UP && !cells.isEmpty()) {
+                    if (e.getAction() == KeyEvent.ACTION_DOWN) restoreFocus();   // back to the app you were on
+                    return true;
+                }
+                if (code != KeyEvent.KEYCODE_DPAD_DOWN) return false;
+                if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) v.performClick();
+                return true;   // DOWN again opens All apps
+            }
+        });
         b.setOnFocusChangeListener(new View.OnFocusChangeListener() {
             @Override public void onFocusChange(View v, boolean f) {
                 b.setBackground(Ui.round(f ? 0xE6E8E8EC : 0x14FFFFFF, Ui.dp(HomeActivity.this, 17)));
@@ -275,16 +287,12 @@ public class HomeActivity extends Activity {
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) centreBox.getLayoutParams();
         lp.gravity = ap == 1 ? (Gravity.TOP | Gravity.CENTER_HORIZONTAL) : ap == 2 ? (Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL) : Gravity.CENTER;
         lp.topMargin = ap == 1 ? (sTop ? barH + Ui.dp(this, 16) : Ui.dp(this, 40)) : ap == 0 ? Ui.dp(this, 24) : 0;
-        lp.bottomMargin = ap == 2 ? (sBottom ? barH : Ui.dp(this, 32)) : 0;
+        lp.bottomMargin = ap == 2 ? (sBottom ? barH : 0) + Ui.dp(this, 40 + 34 + 12) : 0;   // above the arrow
         centreBox.setLayoutParams(lp);
 
         // "All apps": a pill at the bottom when the apps are centred, an arrow right under them otherwise
-        // "All apps" is always a small arrow right under the row
-        if (allAppsArrow.getParent() == null) {
-            LinearLayout.LayoutParams al = new LinearLayout.LayoutParams(Ui.dp(this, 64), Ui.dp(this, 34));
-            al.topMargin = Ui.dp(this, 8);
-            centreBox.addView(allAppsArrow, al);
-        }
+        // "All apps" is always a small arrow at the bottom of the screen
+        if (allAppsArrow.getParent() == null) bottomBar.addView(allAppsArrow, new LinearLayout.LayoutParams(Ui.dp(this, 64), Ui.dp(this, 34)));
         FrameLayout.LayoutParams bl = (FrameLayout.LayoutParams) bottomBar.getLayoutParams();
         bl.bottomMargin = Ui.dp(this, 40) + (sBottom ? barH : 0);
         bottomBar.setLayoutParams(bl);
@@ -334,6 +342,7 @@ public class HomeActivity extends Activity {
 
         row.removeAllViews();
         cells.clear();
+        halos.clear();
         final boolean labels = Prefs.showLabels(this);
         int w = cardWidth(), hgt = Math.round(w * 9f / 16f), gap = Ui.dp(this, 30);
 
@@ -415,7 +424,7 @@ public class HomeActivity extends Activity {
         card.setOutlineAmbientShadowColor(Color.TRANSPARENT);
         final boolean glowOn = Prefs.glow(this);
         final CardGlow halo = new CardGlow(card, glowOn ? brand : 0);
-        cell.setBackground(halo);
+        halos.put(cell, halo);
         final TextView label = Ui.text(this, name, 15, Ui.TEXT_DIM, true);
         label.setGravity(Gravity.CENTER);
         label.setSingleLine(true);
@@ -470,11 +479,30 @@ public class HomeActivity extends Activity {
     }
 
     /** Unfocused cards fade back so only the focused one stands out. */
+    /** Halos of all cards, drawn behind the whole row so a halo never covers a neighbouring app. */
+    private final java.util.Map<View, CardGlow> halos = new java.util.HashMap<>();
+
+    private final class HaloLayer extends android.graphics.drawable.Drawable {
+        @Override public void draw(Canvas c) {
+            for (View cell : cells) {
+                CardGlow h = halos.get(cell);
+                if (h == null || cell.getParent() != row) continue;
+                c.save();
+                c.translate(cell.getLeft() + cell.getTranslationX(), cell.getTop() + cell.getTranslationY());
+                h.draw(c);
+                c.restore();
+            }
+        }
+        @Override public void setAlpha(int a) {}
+        @Override public void setColorFilter(android.graphics.ColorFilter f) {}
+        @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+    }
+
     private void dimCells() {
         View focused = null;
         for (View c : cells) if (c.hasFocus()) focused = c;
         if (movingCell != null) focused = movingCell;
-        float other = movingCell != null ? 0.22f : 0.42f;
+        float other = movingCell != null ? 0.45f : 0.7f;
         for (View c : cells) c.animate().alpha(focused == null ? 0.85f : (c == focused ? 1f : other)).setDuration(170).start();
     }
 
@@ -1097,7 +1125,8 @@ public class HomeActivity extends Activity {
             anim.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() {
                 @Override public void onAnimationUpdate(android.animation.ValueAnimator a) {
                     level = (float) a.getAnimatedValue();
-                    invalidateSelf();
+                    View cell = (View) card.getParent();
+                    if (cell != null && cell.getParent() instanceof View) ((View) cell.getParent()).invalidate();
                 }
             });
             anim.start();

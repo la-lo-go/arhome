@@ -171,7 +171,7 @@
     <string name="tb_clock">Time</string>
     <string name="tb_date">Date</string>
     <string name="tb_weather">Weather</string>
-    <string name="tb_weather_sub">Next to the time · approximate location from your connection</string>
+    <string name="tb_weather_sub">Next to the time</string>
     <string name="tb_battery">Battery</string>
     <string name="tb_net">Network</string>
     <string name="tb_net_sub">Wi-Fi or cable</string>
@@ -184,4 +184,12 @@
     <string name="pos_hidden">Hidden</string>
     <string name="status_pos">Position</string>
     <string name="status_hidden_hint">With the bar hidden, press up on the home screen to open settings</string>
+    <string name="wx_loc">Weather location</string>
+    <string name="wx_loc_auto">Automatic</string>
+    <string name="wx_loc_auto_sub">From your internet connection</string>
+    <string name="wx_loc_search">Choose a city</string>
+    <string name="wx_loc_hint">Type a city and press OK</string>
+    <string name="wx_loc_searching">Searching…</string>
+    <string name="wx_loc_none">No cities found</string>
+    <string name="wx_loc_error">Could not search. Check the connection.</string>
 </resources>

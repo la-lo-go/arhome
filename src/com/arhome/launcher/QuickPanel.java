@@ -142,7 +142,8 @@ public class QuickPanel extends FrameLayout {
             });
         }
         final AudioManager am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
-        volumeSlider = slider(IconView.SPEAKER, R.string.volume, 0, am.getStreamMaxVolume(AudioManager.STREAM_MUSIC), 0, new Level() {
+        // on a TV the remote and the TV's own menu handle volume; the slider is for the glasses
+        volumeSlider = !glasses ? null : slider(IconView.SPEAKER, R.string.volume, 0, am.getStreamMaxVolume(AudioManager.STREAM_MUSIC), 0, new Level() {
             @Override public int get() { return am.getStreamVolume(AudioManager.STREAM_MUSIC); }
             @Override public boolean set(int v) { am.setStreamVolume(AudioManager.STREAM_MUSIC, v, 0); return true; }
         });
@@ -449,6 +450,11 @@ public class QuickPanel extends FrameLayout {
 
     /** Chevrons around the tile being moved (same style as the Home move arrows), only where it can move. */
     static class ArrowsView extends View {
+        // report no size of its own so the panel wraps its content (FrameLayout then sizes this to match)
+        @Override protected void onMeasure(int w, int h) {
+            setMeasuredDimension(MeasureSpec.getMode(w) == MeasureSpec.EXACTLY ? MeasureSpec.getSize(w) : 0,
+                    MeasureSpec.getMode(h) == MeasureSpec.EXACTLY ? MeasureSpec.getSize(h) : 0);
+        }
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Path path = new Path();
         private float x, y, w, h;
@@ -671,6 +677,9 @@ public class QuickPanel extends FrameLayout {
         toggle(IconView.CLOUD, c.getString(R.string.tb_weather), c.getString(R.string.tb_weather_sub), Prefs.topWeather(c), new Toggle() {
             @Override public boolean flip(boolean v) { Prefs.setTopWeather(c, v); if (v) Weather.reset(c); host.onLookChanged(); return true; }
         });
+        action(IconView.CLOUD, c.getString(R.string.wx_loc), Weather.placeLabel(c), new Runnable() {
+            @Override public void run() { locationPage(); }
+        });
         if (host.hasBattery()) {
             toggle(IconView.BATTERY, c.getString(R.string.tb_battery), null, Prefs.topBattery(c), new Toggle() {
                 @Override public boolean flip(boolean v) { Prefs.setTopBattery(c, v); host.onLookChanged(); return true; }
@@ -688,6 +697,79 @@ public class QuickPanel extends FrameLayout {
         });
         hint(c.getString(R.string.status_hidden_hint), Ui.TEXT_DIM);
         if (first != null) first.requestFocus();
+        firstRow = null;
+    }
+
+    // ---------- weather location ----------
+
+    private void locationPage() {
+        final Context c = getContext();
+        final String title = c.getString(R.string.wx_loc);
+        openPage(title, new Runnable() {
+            @Override public void run() { topBarPage(); focusTitle(c.getString(R.string.wx_loc)); }
+        });
+        boolean manual = Weather.manual(c);
+        String auto = Weather.autoCity(c);
+        View autoRow = action(-1, c.getString(R.string.wx_loc_auto),
+                auto.isEmpty() ? c.getString(R.string.wx_loc_auto_sub) : c.getString(R.string.wx_loc_auto_sub) + " \u00B7 " + auto,
+                new Runnable() {
+                    @Override public void run() { Weather.setAuto(c); host.onLookChanged(); back(); }
+                });
+        if (!manual) attach(checkMark(c));
+        View cityRow = null;
+        if (manual) {
+            cityRow = action(-1, Weather.manualCity(c), null, null);
+            attach(checkMark(c));
+        }
+        section(c.getString(R.string.wx_loc_search));
+        final android.widget.EditText ed = new android.widget.EditText(c);
+        ed.setSingleLine(true);
+        ed.setTextSize(16);
+        ed.setTextColor(Ui.TEXT);
+        ed.setHintTextColor(Ui.TEXT_DIM);
+        ed.setHint(R.string.wx_loc_hint);
+        ed.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+        ed.setPadding(Ui.dp(c, 16), Ui.dp(c, 12), Ui.dp(c, 16), Ui.dp(c, 12));
+        ed.setBackground(Ui.round(0x14FFFFFF, Ui.dp(c, 14)));
+        ed.setOnFocusChangeListener(new OnFocusChangeListener() {
+            @Override public void onFocusChange(View v, boolean f) {
+                ed.setBackground(Ui.round(f ? Ui.ROW_FOCUS : 0x14FFFFFF, Ui.dp(c, 14)));
+            }
+        });
+        LinearLayout.LayoutParams el = new LinearLayout.LayoutParams(-1, -2);
+        el.setMargins(Ui.dp(c, 4), Ui.dp(c, 2), Ui.dp(c, 4), Ui.dp(c, 4));
+        list.addView(ed, el);
+        final int resultsAt = list.getChildCount();
+        ed.setOnEditorActionListener(new TextView.OnEditorActionListener() {
+            @Override public boolean onEditorAction(TextView v, int id, KeyEvent e) {
+                final String q = ed.getText().toString().trim();
+                if (q.isEmpty()) return true;
+                ((android.view.inputmethod.InputMethodManager) c.getSystemService(Context.INPUT_METHOD_SERVICE))
+                        .hideSoftInputFromWindow(ed.getWindowToken(), 0);
+                while (list.getChildCount() > resultsAt) list.removeViewAt(resultsAt);
+                hint(c.getString(R.string.wx_loc_searching), Ui.TEXT_DIM);
+                Weather.search(c, q, new Weather.Results() {
+                    @Override public void done(final List<Weather.Place> found) {
+                        if (!inPage || ed.getParent() != list) return;   // page closed meanwhile
+                        while (list.getChildCount() > resultsAt) list.removeViewAt(resultsAt);
+                        if (found == null || found.isEmpty()) {
+                            hint(c.getString(found == null ? R.string.wx_loc_error : R.string.wx_loc_none), Ui.TEXT_DIM);
+                            return;
+                        }
+                        View firstHit = null;
+                        for (final Weather.Place p : found) {
+                            View row = action(-1, p.name, p.region, new Runnable() {
+                                @Override public void run() { Weather.setManual(c, p); host.onLookChanged(); back(); }
+                            });
+                            if (firstHit == null) firstHit = row;
+                        }
+                        firstHit.requestFocus();
+                    }
+                });
+                return true;
+            }
+        });
+        if (manual && cityRow != null) cityRow.requestFocus(); else autoRow.requestFocus();
         firstRow = null;
     }
 

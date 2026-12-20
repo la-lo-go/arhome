@@ -170,7 +170,7 @@
     <string name="tb_clock">Hora</string>
     <string name="tb_date">Fecha</string>
     <string name="tb_weather">Tiempo</string>
-    <string name="tb_weather_sub">Junto a la hora · ubicación aproximada según tu conexión</string>
+    <string name="tb_weather_sub">Junto a la hora</string>
     <string name="tb_battery">Batería</string>
     <string name="tb_net">Red</string>
     <string name="tb_net_sub">Wi-Fi o cable</string>
@@ -183,4 +183,12 @@
     <string name="pos_hidden">Oculta</string>
     <string name="status_pos">Posición</string>
     <string name="status_hidden_hint">Con la barra oculta, pulsa arriba en el inicio para abrir los ajustes</string>
+    <string name="wx_loc">Ubicación del tiempo</string>
+    <string name="wx_loc_auto">Automática</string>
+    <string name="wx_loc_auto_sub">Según tu conexión a internet</string>
+    <string name="wx_loc_search">Elegir una ciudad</string>
+    <string name="wx_loc_hint">Escribe una ciudad y pulsa OK</string>
+    <string name="wx_loc_searching">Buscando…</string>
+    <string name="wx_loc_none">No se han encontrado ciudades</string>
+    <string name="wx_loc_error">No se ha podido buscar. Revisa la conexión.</string>
 </resources>
