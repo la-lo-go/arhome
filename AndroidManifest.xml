@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.arhome.launcher" android:versionCode="8" android:versionName="2.5">
+    package="com.arhome.launcher" android:versionCode="9" android:versionName="2.6">
     <!-- programme artwork published by apps (posters are often on the web or the media server) -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- read the Watch next row and channels that apps publish for the TV home screen -->
@@ -15,6 +15,7 @@
     <uses-permission android:name="android.permission.WRITE_SETTINGS"/>
     <uses-feature android:name="android.software.leanback" android:required="false"/>
     <uses-feature android:name="android.hardware.touchscreen" android:required="false"/>
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"/>
     <application android:usesCleartextTraffic="true" android:label="@string/app_name" android:icon="@drawable/icon" android:banner="@drawable/banner"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar.Fullscreen"
         android:allowBackup="false" android:supportsRtl="true">
@@ -30,6 +31,7 @@
             </intent-filter>
         </activity>
         <activity android:name=".AppsActivity" android:exported="false" android:screenOrientation="landscape"/>
+        <activity android:name=".PhotosActivity" android:exported="false" android:screenOrientation="landscape"/>
         <activity android:name=".PickerActivity" android:exported="false" android:screenOrientation="landscape"/>
         <receiver android:name=".SleepReceiver" android:exported="false"/>
         <receiver android:name=".BootReceiver" android:exported="true">

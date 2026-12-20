@@ -34,10 +34,12 @@ final class Ui {
     /** Accent palette (index 0 was a "dynamic" accent, now unused: it falls back to the default). */
     static final int[] ACCENTS = {0, 0xFF5CD3F2, 0xFF7AA7FF, 0xFFB794FF, 0xFFFF86BF, 0xFFFFB454, 0xFF6EE7A8, 0xFFE8E8EC};
     static final int DEFAULT_ACCENT = 1;
+    static final int ACCENT_CUSTOM = ACCENTS.length;     // index stored when the user picked their own colour
 
     static void refreshAccent(Context c) {
         ringStyle = Prefs.ringStyle(c);
         int i = Prefs.accent(c);
+        if (i == ACCENT_CUSTOM) { ACCENT = Prefs.accentCustom(c); return; }
         if (i <= 0 || i >= ACCENTS.length) i = DEFAULT_ACCENT;
         ACCENT = ACCENTS[i];
     }

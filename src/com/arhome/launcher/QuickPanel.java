@@ -572,6 +572,7 @@ public class QuickPanel extends FrameLayout {
             R.string.accent_violet, R.string.accent_pink, R.string.accent_amber, R.string.accent_green, R.string.accent_white};
 
     private String accentName(Context c, int i) {
+        if (i == Ui.ACCENT_CUSTOM) return c.getString(R.string.accent_custom);
         return c.getString(ACCENT_NAMES[i > 0 && i < ACCENT_NAMES.length ? i : Ui.DEFAULT_ACCENT]);
     }
 
@@ -610,6 +611,9 @@ public class QuickPanel extends FrameLayout {
                 @Override public boolean flip(boolean v) { Prefs.setLowBatteryOn(c, v); return true; }
             });
         }
+        action(IconView.IMAGE, c.getString(R.string.background), bgName(c, Prefs.bgMode(c)), new Runnable() {
+            @Override public void run() { backgroundPage(); }
+        });
         View ar = action(-1, c.getString(R.string.accent), accentName(c, Prefs.accent(c)), new Runnable() {
             @Override public void run() { accentPage(); }
         });
@@ -627,6 +631,189 @@ public class QuickPanel extends FrameLayout {
             });
         }
         firstRow = null;
+    }
+
+    // ---------- background ----------
+
+    private static final int[] RAINBOW = {0xFFFF5A5A, 0xFFFFC145, 0xFF6EE7A8, 0xFF5CD3F2, 0xFF7AA7FF, 0xFFB794FF, 0xFFFF86BF, 0xFFFF5A5A};
+    private static final int[] DIM_NAMES = {R.string.dim_light, R.string.dim_medium, R.string.dim_strong};
+
+    private String bgName(Context c, int mode) {
+        switch (mode) {
+            case Backdrop.APP: return c.getString(R.string.bg_app);
+            case Backdrop.COLOR: return c.getString(R.string.bg_color);
+            case Backdrop.DAILY: return c.getString(R.string.bg_daily);
+            case Backdrop.ART: return c.getString(R.string.bg_art);
+            case Backdrop.PHOTO: return c.getString(R.string.bg_photo);
+            default: return c.getString(R.string.bg_black);
+        }
+    }
+
+    private String wallSub(Context c, int mode, int fallback) {
+        // short: "Aurora boreal sobre Hamnøy, en Noruega" without the photographer credit
+        String cap = Prefs.wallCaption(c, mode).replaceAll("\\s*\\(©.*\\)\\s*$", "").trim();
+        return cap.isEmpty() ? c.getString(fallback) : cap;
+    }
+
+    private void backgroundPage() {
+        final Context c = getContext();
+        final String title = c.getString(R.string.background);
+        openPage(title, new Runnable() {
+            @Override public void run() { customizePage(); focusTitle(title); }
+        });
+        final int mode = Prefs.bgMode(c);
+        View first = null;
+        if (mode != Backdrop.BLACK) {
+            first = toggle(IconView.SLIDERS, c.getString(R.string.bg_motion), c.getString(R.string.bg_motion_sub), Prefs.bgMotion(c), new Toggle() {
+                @Override public boolean flip(boolean v) { Prefs.setBgMotion(c, v); host.onBackdropChanged(); return true; }
+            });
+            final View dimRow = action(IconView.SUN, c.getString(R.string.bg_dim), c.getString(DIM_NAMES[Prefs.bgDim(c)]), null);
+            dimRow.setOnClickListener(new OnClickListener() {
+                @Override public void onClick(View v) {
+                    int n = (Prefs.bgDim(c) + 1) % 3;
+                    Prefs.setBgDim(c, n);
+                    ((TextView) dimRow.getTag()).setText(DIM_NAMES[n]);
+                    host.onBackdropChanged();
+                }
+            });
+            section(c.getString(R.string.bg_choose));
+        }
+        View sel = null;
+        View blackRow = action(-1, c.getString(R.string.bg_black), c.getString(R.string.bg_black_sub), new Runnable() {
+            @Override public void run() {
+                Prefs.setBgMode(c, Backdrop.BLACK);
+                host.onBackdropChanged();
+                backgroundPage();
+                focusTitle(c.getString(R.string.bg_black));
+            }
+        });
+        leadSwatch(blackRow, 0xFF000000);
+        if (mode == Backdrop.BLACK) { attach(checkMark(c)); sel = blackRow; }
+        sel = bgOption(IconView.GLOW, Backdrop.APP, c.getString(R.string.bg_app), c.getString(R.string.bg_app_sub), mode, sel, null);
+        View colorRow = bgOption(-1, Backdrop.COLOR, c.getString(R.string.bg_color), c.getString(R.string.bg_color_sub), mode, sel, new Runnable() {
+            @Override public void run() {
+                Prefs.setBgMode(c, Backdrop.COLOR);
+                host.onBackdropChanged();
+                colorPage(c.getString(R.string.bg_color), Prefs.bgColor(c), new ColorSink() {
+                    @Override public void set(int col) { Prefs.setBgColor(c, col); host.backdrop.preview(col); }
+                }, new Runnable() { @Override public void run() { backgroundPage(); focusTitle(c.getString(R.string.bg_color)); } });
+            }
+        });
+        if (colorRow != sel) { leadSwatch(colorRow, Prefs.bgColor(c)); }
+        sel = mode == Backdrop.COLOR ? colorRow : sel;
+        sel = bgOption(IconView.IMAGE, Backdrop.DAILY, c.getString(R.string.bg_daily), wallSub(c, Backdrop.DAILY, R.string.bg_daily_sub), mode, sel, null);
+        sel = bgOption(IconView.IMAGE, Backdrop.ART, c.getString(R.string.bg_art), wallSub(c, Backdrop.ART, R.string.bg_art_sub), mode, sel, null);
+        sel = bgOption(IconView.IMAGE, Backdrop.PHOTO, c.getString(R.string.bg_photo), c.getString(R.string.bg_photo_sub), mode, sel, new Runnable() {
+            @Override public void run() { close(); host.openPhotos(); }
+        });
+        if (first != null) first.requestFocus(); else if (sel != null) sel.requestFocus();
+        firstRow = null;
+    }
+
+    /** One choice of the background list; returns the row if it is the current one, else {@code sel}. */
+    private View bgOption(int icon, final int value, String title, String sub, int mode, View sel, final Runnable custom) {
+        final Context c = getContext();
+        View row = action(icon, title, sub, new Runnable() {
+            @Override public void run() {
+                if (custom != null) { custom.run(); return; }
+                Prefs.setBgMode(c, value);
+                host.onBackdropChanged();
+                String t = bgName(c, value);
+                backgroundPage();
+                focusTitle(t);
+            }
+        });
+        if (value == mode) { attach(checkMark(c)); return row; }
+        return value == Backdrop.COLOR ? row : sel;
+    }
+
+    interface ColorSink { void set(int color); }
+
+    /** Hue + intensity sliders with a live preview. */
+    private void colorPage(String title, int initial, final ColorSink sink, Runnable parentPage) {
+        final Context c = getContext();
+        openPage(title, parentPage);
+        float[] hsv = new float[3];
+        Color.colorToHSV(initial, hsv);
+        final int[] hs = {Math.round(hsv[0] / 5f) % 72, Math.round(hsv[1] * 20)};
+        final View preview = new View(c);
+        final TextView hex = Ui.text(c, "", 15, Ui.TEXT_DIM, true);
+        LinearLayout pv = new LinearLayout(c);
+        pv.setGravity(Gravity.CENTER_VERTICAL);
+        pv.setPadding(Ui.dp(c, 12), Ui.dp(c, 10), Ui.dp(c, 12), Ui.dp(c, 14));
+        pv.addView(preview, new LinearLayout.LayoutParams(Ui.dp(c, 120), Ui.dp(c, 56)));
+        hex.setPadding(Ui.dp(c, 18), 0, 0, 0);
+        pv.addView(hex);
+        list.addView(pv, new LinearLayout.LayoutParams(-1, -2));
+        final ColorSlider[] sl = new ColorSlider[2];
+        final Runnable update = new Runnable() {
+            @Override public void run() {
+                int col = Color.HSVToColor(new float[]{hs[0] * 5f, hs[1] / 20f, 1f});
+                preview.setBackground(Ui.round(col, Ui.dp(c, 14)));
+                hex.setText(String.format("#%06X", col & 0xFFFFFF));
+                sl[0].set(hs[0], hs[1]);
+                sl[1].set(hs[0], hs[1]);
+                sink.set(col);
+            }
+        };
+        for (int k = 0; k < 2; k++) {
+            final int which = k;
+            final ColorSlider cs = new ColorSlider(c, k == 0);
+            sl[k] = cs;
+            View row = row(k == 0 ? IconView.SLIDERS : IconView.SUN, c.getString(k == 0 ? R.string.hue : R.string.saturation), null, cs);
+            row.setOnKeyListener(new OnKeyListener() {
+                @Override public boolean onKey(View v, int code, KeyEvent e) {
+                    if (e.getAction() != KeyEvent.ACTION_DOWN) return false;
+                    int d = code == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : code == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 0;
+                    if (d == 0) return false;
+                    if (which == 0) hs[0] = (hs[0] + d + 72) % 72;          // hue wraps around
+                    else hs[1] = Math.max(0, Math.min(20, hs[1] + d));
+                    update.run();
+                    return true;
+                }
+            });
+            if (k == 0) row.requestFocus();
+        }
+        update.run();
+        firstRow = null;
+    }
+
+    /** Track painted with the colours it selects: a rainbow for hue, white to the hue for intensity. */
+    static class ColorSlider extends View {
+        private final boolean hue;
+        private int h, s;
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF r = new RectF();
+
+        ColorSlider(Context c, boolean hue) {
+            super(c);
+            this.hue = hue;
+            setLayoutParams(new LinearLayout.LayoutParams(Ui.dp(c, 200), Ui.dp(c, 26)));
+        }
+
+        void set(int h, int s) { this.h = h; this.s = s; invalidate(); }
+
+        @Override protected void onDraw(Canvas c) {
+            float w = getWidth(), ht = getHeight(), d = getResources().getDisplayMetrics().density;
+            float x0 = 10 * d, x1 = w - 10 * d, th = 8 * d, cy = ht / 2;
+            int pure = Color.HSVToColor(new float[]{h * 5f, 1f, 1f});
+            int[] cols = hue ? new int[]{0xFFFF0000, 0xFFFFFF00, 0xFF00FF00, 0xFF00FFFF, 0xFF0000FF, 0xFFFF00FF, 0xFFFF0000}
+                    : new int[]{0xFFFFFFFF, pure};
+            p.setShader(new android.graphics.LinearGradient(x0, 0, x1, 0, cols, null, android.graphics.Shader.TileMode.CLAMP));
+            r.set(x0, cy - th / 2, x1, cy + th / 2);
+            c.drawRoundRect(r, th / 2, th / 2, p);
+            p.setShader(null);
+            float frac = hue ? h / 71f : s / 20f;
+            float xv = x0 + (x1 - x0) * frac;
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(Color.HSVToColor(new float[]{h * 5f, hue ? 1f : s / 20f, 1f}));
+            c.drawCircle(xv, cy, 9 * d, p);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(2.5f * d);
+            p.setColor(0xFF0B0B10);
+            c.drawCircle(xv, cy, 9 * d, p);
+            p.setStyle(Paint.Style.FILL);
+        }
     }
 
     /** Colour choice: one row of swatches; the focused one shows its name, the chosen one a check. */
@@ -665,6 +852,33 @@ public class QuickPanel extends FrameLayout {
             rowv.addView(sw, lp);
             if (i == cur) chosen = sw;
         }
+        final Swatch custom = new Swatch(c, Prefs.accentCustom(c), cur == Ui.ACCENT_CUSTOM);
+        custom.rainbow = true;
+        custom.setContentDescription(c.getString(R.string.accent_custom));
+        custom.setOnFocusChangeListener(new OnFocusChangeListener() {
+            @Override public void onFocusChange(View v, boolean f) {
+                custom.setFocused(f);
+                if (f) name.setText(c.getString(R.string.accent_custom));
+            }
+        });
+        custom.setOnClickListener(new OnClickListener() {
+            @Override public void onClick(View v) {
+                Prefs.setAccent(c, Ui.ACCENT_CUSTOM);
+                Ui.refreshAccent(c);
+                host.onAccentChanged();
+                colorPage(c.getString(R.string.accent_custom), Prefs.accentCustom(c), new ColorSink() {
+                    @Override public void set(int col) {
+                        Prefs.setAccentCustom(c, col);
+                        Ui.refreshAccent(c);
+                        host.onAccentChanged();
+                    }
+                }, new Runnable() { @Override public void run() { accentPage(); } });
+            }
+        });
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(Ui.dp(c, 44), Ui.dp(c, 44));
+        clp.leftMargin = clp.rightMargin = Ui.dp(c, 4);
+        rowv.addView(custom, clp);
+        if (cur == Ui.ACCENT_CUSTOM) chosen = custom;
         list.addView(rowv, new LinearLayout.LayoutParams(-1, -2));
         list.addView(name, new LinearLayout.LayoutParams(-1, -2));
         if (chosen != null) chosen.requestFocus();
@@ -675,6 +889,7 @@ public class QuickPanel extends FrameLayout {
         private final int color;
         private final boolean selected;
         private boolean focused;
+        boolean rainbow;
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Path path = new Path();
 
@@ -698,8 +913,18 @@ public class QuickPanel extends FrameLayout {
                 c.drawCircle(cx, cy, r + 3.5f * d, p);
             }
             p.setStyle(Paint.Style.FILL);
-            p.setColor(color);
-            c.drawCircle(cx, cy, r - (focused ? 1 * d : 0), p);
+            if (rainbow) {      // custom colour: rainbow ring around the chosen colour
+                p.setShader(new android.graphics.SweepGradient(cx, cy, RAINBOW, null));
+                c.drawCircle(cx, cy, r - (focused ? 1 * d : 0), p);
+                p.setShader(null);
+                p.setColor(0xFF17171E);
+                c.drawCircle(cx, cy, r - 4.5f * d, p);
+                p.setColor(color);
+                c.drawCircle(cx, cy, r - 6.5f * d, p);
+            } else {
+                p.setColor(color);
+                c.drawCircle(cx, cy, r - (focused ? 1 * d : 0), p);
+            }
             if (selected) {
                 p.setStyle(Paint.Style.STROKE);
                 p.setStrokeWidth(2.4f * d);
@@ -932,6 +1157,8 @@ public class QuickPanel extends FrameLayout {
         final TextView t = Ui.text(c, title, 16, Ui.TEXT, true);
         texts.addView(t);
         final TextView st = Ui.text(c, sub == null ? "" : sub, 12.5f, Ui.TEXT_DIM, false);
+        st.setMaxLines(1);
+        st.setEllipsize(android.text.TextUtils.TruncateAt.END);
         if (sub == null) st.setVisibility(GONE);
         texts.addView(st);
         row.setTag(st);

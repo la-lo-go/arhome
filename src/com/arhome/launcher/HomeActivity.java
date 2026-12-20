@@ -81,6 +81,8 @@ public class HomeActivity extends Activity {
 
         root = new FrameLayout(this);
         root.setBackgroundColor(Color.BLACK); // black = transparent on birdbath glasses
+        backdrop = new Backdrop(this);
+        root.addView(backdrop, new FrameLayout.LayoutParams(-1, -1));
         main = new FrameLayout(this);
         main.setClipChildren(false);
         root.addView(main, new FrameLayout.LayoutParams(-1, -1));
@@ -355,6 +357,7 @@ public class HomeActivity extends Activity {
                 // keep the same small gap under the scaled-up card
                 label.animate().translationY(f ? hgt * (FOCUS_SCALE - 1f) / 2f : 0).setDuration(170).start();
                 if (f) {
+                    backdrop.setAppColor(brand);
                     lastFocusedPkg = pkg == null ? "+" : pkg;
                     if (brand == 0 || !glowOn) glow.fadeOut(); else placeGlow(v, brand);
                 }
@@ -674,6 +677,10 @@ public class HomeActivity extends Activity {
 
     void onAccentChanged() { status.invalidate(); }
 
+    void onBackdropChanged() { backdrop.apply(); }
+
+    void openPhotos() { startActivity(new Intent(this, PhotosActivity.class)); }
+
     void onLookChanged() {
         date.setVisibility(Prefs.showDate(this) ? View.VISIBLE : View.GONE);
         if (!Prefs.glow(this)) glow.fadeOut();
@@ -776,6 +783,15 @@ public class HomeActivity extends Activity {
             demoAudioUntil = System.currentTimeMillis() + 15000;
             status.setAudio(demoAudio);
         }
+        if (i.getBooleanExtra("bg_reset", false)) {               // testing: forget downloaded pictures
+            Wallpapers.file(this, Backdrop.DAILY).delete();
+            Wallpapers.file(this, Backdrop.ART).delete();
+            Wallpapers.file(this, Backdrop.PHOTO).delete();
+        }
+        if (i.hasExtra("bg_mode")) {                              // testing: --ei bg_mode 0..5
+            Prefs.setBgMode(this, i.getIntExtra("bg_mode", 0));
+            if (backdrop != null) backdrop.apply();
+        }
         if (i.getBooleanExtra("remove_admin", false)) {          // restore.sh: an active admin can't be uninstalled
             ((android.app.admin.DevicePolicyManager) getSystemService(DEVICE_POLICY_SERVICE))
                     .removeActiveAdmin(new android.content.ComponentName(this, AdminReceiver.class));
@@ -788,6 +804,7 @@ public class HomeActivity extends Activity {
 
     private FrameLayout root;
     private View homeAsk;
+    Backdrop backdrop;
 
     /** First run without the Home-button service: ask once. */
     private void maybeAskHome() {
@@ -806,6 +823,8 @@ public class HomeActivity extends Activity {
         }
         BootReceiver.ensureHomeService(this);
         HomeButton.checkPending(this);
+        backdrop.apply();
+        backdrop.resume();
         Power.restoreAfterStart(this);
         buildCards(false);
         refreshClock();
@@ -849,6 +868,7 @@ public class HomeActivity extends Activity {
     @Override protected void onPause() {
         super.onPause();
         exitMove();
+        backdrop.pause();
         panel.cancelMove();       // a rebuild in onResume must not come back half-moved
         hideContent();
         panel.stopMedia();        // no 1 s progress ticks while another app is in front
@@ -869,7 +889,7 @@ public class HomeActivity extends Activity {
 
     @Override protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
-        boolean scripted = i.hasExtra("set_pins") || i.hasExtra("show_labels") || i.hasExtra("demo_charging") || i.hasExtra("open_panel") || i.hasExtra("ring_style");
+        boolean scripted = i.hasExtra("set_pins") || i.hasExtra("show_labels") || i.hasExtra("demo_charging") || i.hasExtra("open_panel") || i.hasExtra("ring_style") || i.hasExtra("bg_mode") || i.hasExtra("bg_reset");
         handleIntent(i);
         if (scripted) { buildCards(true); refreshStatus(); return; }
         // Home pressed while already home: close panel and go back to the first card

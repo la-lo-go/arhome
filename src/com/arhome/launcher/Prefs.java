@@ -46,6 +46,21 @@ final class Prefs {
 
     static void setAccent(Context c, int i) { sp(c).edit().putInt("accent", i).apply(); }
 
+    static int bgMode(Context c) { return sp(c).getInt("bg_mode", Backdrop.BLACK); }
+    static void setBgMode(Context c, int v) { sp(c).edit().putInt("bg_mode", v).apply(); }
+    static int bgColor(Context c) { return sp(c).getInt("bg_color", 0xFF4C6EF5); }
+    static void setBgColor(Context c, int v) { sp(c).edit().putInt("bg_color", v).apply(); }
+    static int bgDim(Context c) { return sp(c).getInt("bg_dim", 1); }
+    static void setBgDim(Context c, int v) { sp(c).edit().putInt("bg_dim", v).apply(); }
+    static boolean bgMotion(Context c) { return sp(c).getBoolean("bg_motion", true); }
+    static void setBgMotion(Context c, boolean v) { sp(c).edit().putBoolean("bg_motion", v).apply(); }
+    static long wallDay(Context c, int mode) { return sp(c).getLong("wall_day_" + mode, -1); }
+    static String wallCaption(Context c, int mode) { return sp(c).getString("wall_cap_" + mode, ""); }
+    static void setWall(Context c, int mode, long day, String caption) {
+        sp(c).edit().putLong("wall_day_" + mode, day).putString("wall_cap_" + mode, caption).apply();
+    }
+    static int accentCustom(Context c) { return sp(c).getInt("accent_custom", 0xFF5CD3F2); }
+    static void setAccentCustom(Context c, int v) { sp(c).edit().putInt("accent_custom", v).apply(); }
     static boolean glow(Context c) { return sp(c).getBoolean("glow", true); }
     static void setGlow(Context c, boolean v) { sp(c).edit().putBoolean("glow", v).apply(); }
     static boolean showDate(Context c) { return sp(c).getBoolean("show_date", true); }

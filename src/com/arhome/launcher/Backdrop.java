@@ -1,0 +1,218 @@
+package com.arhome.launcher;
+
+import android.animation.ArgbEvaluator;
+import android.animation.ValueAnimator;
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Matrix;
+import android.graphics.Paint;
+import android.graphics.RadialGradient;
+import android.graphics.Shader;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
+import android.view.View;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+
+/**
+ * Home background behind everything: black (default, transparent on the glasses), a slow "aurora"
+ * in the selected app's colour or a custom one, or a photo (daily landscape, daily painting, or one
+ * from the device) dimmed so the clock and the apps stay readable.
+ */
+final class Backdrop extends FrameLayout {
+    static final int BLACK = 0, APP = 1, COLOR = 2, DAILY = 3, ART = 4, PHOTO = 5;
+    static final int NEUTRAL = 0xFF6B7280;        // aurora colour when an app has no brand colour
+
+    private final ImageView img;
+    private final View scrim;
+    private int mode = BLACK, dim = 1;
+    private boolean motion = true, running;
+    private int color = 0, appColor = NEUTRAL, shaderColor = 1;
+    private ValueAnimator colorAnim;
+    private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Matrix m = new Matrix();
+    private Shader[] shaders;
+    private float t;
+    private int loadSeq;
+
+    Backdrop(Context c) {
+        super(c);
+        setWillNotDraw(false);
+        img = new ImageView(c);
+        img.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        img.setVisibility(GONE);
+        addView(img, new LayoutParams(-1, -1));
+        scrim = new View(c);
+        scrim.setVisibility(GONE);
+        addView(scrim, new LayoutParams(-1, -1));
+    }
+
+    static boolean isPhoto(int mode) { return mode == DAILY || mode == ART || mode == PHOTO; }
+
+    /** Re-read the settings (call after any change and in onResume). */
+    void apply() {
+        Context c = getContext();
+        mode = Prefs.bgMode(c);
+        dim = Prefs.bgDim(c);
+        motion = Prefs.bgMotion(c);
+        if (isPhoto(mode)) {
+            img.setVisibility(VISIBLE);
+            scrim.setVisibility(VISIBLE);
+            scrim.setBackground(scrimFor(dim));
+            loadPhoto();
+            color = 0;
+        } else {
+            img.setImageDrawable(null);
+            img.animate().cancel();
+            img.setVisibility(GONE);
+            scrim.setVisibility(GONE);
+            if (mode == COLOR) fadeTo(Prefs.bgColor(c));
+            else if (mode == APP) fadeTo(appColor);
+            else color = 0;
+        }
+        restartMotion();
+        invalidate();
+    }
+
+    /** The focused app changed (only used by the "app colour" background). */
+    void setAppColor(int brand) {
+        appColor = brand == 0 ? NEUTRAL : (brand | 0xFF000000);
+        if (mode == APP) fadeTo(appColor);
+    }
+
+    /** Live preview while picking a custom colour. */
+    void preview(int col) { if (mode == COLOR) { if (colorAnim != null) colorAnim.cancel(); color = col; invalidate(); } }
+
+    void resume() { running = true; restartMotion(); }
+
+    void pause() {
+        running = false;
+        removeCallbacks(tick);
+        img.animate().cancel();
+    }
+
+    // ---------- photo ----------
+
+    private Drawable scrimFor(int level) {
+        int[] a = {0x55, 0x8C, 0xB8};                    // overall dim: light, medium, strong
+        int all = a[Math.max(0, Math.min(2, level))] << 24;
+        GradientDrawable top = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{0x99000000, 0x00000000, 0x00000000});
+        GradientDrawable bottom = new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
+                new int[]{0x80000000, 0x00000000, 0x00000000});
+        return new LayerDrawable(new Drawable[]{new ColorDrawable(all), top, bottom});
+    }
+
+    void loadPhoto() {
+        final int seq = ++loadSeq, which = mode;
+        final Context c = getContext();
+        final int w = Math.max(1, c.getResources().getDisplayMetrics().widthPixels);
+        final int h = Math.max(1, c.getResources().getDisplayMetrics().heightPixels);
+        Wallpapers.IO.execute(new Runnable() {
+            @Override public void run() {
+                final Bitmap b = Wallpapers.load(c, which, w, h);
+                post(new Runnable() {
+                    @Override public void run() {
+                        if (seq != loadSeq || mode != which) return;
+                        if (b == null) { img.setImageDrawable(null); return; }
+                        boolean same = img.getDrawable() != null;
+                        img.setImageBitmap(b);
+                        if (!same) {     // fade in (own animator: the zoom uses animate() and would cancel it)
+                            android.animation.ObjectAnimator.ofFloat(img, View.ALPHA, 0f, 1f).setDuration(600).start();
+                        }
+                        restartMotion();
+                    }
+                });
+            }
+        });
+        // fetch today's picture if it is missing or old; reload when it arrives
+        Wallpapers.refresh(c, which, new Runnable() {
+            @Override public void run() { if (mode == which) loadPhoto(); }
+        });
+    }
+
+    // ---------- motion ----------
+
+    private void restartMotion() {
+        removeCallbacks(tick);
+        img.animate().cancel();
+        img.setScaleX(1f); img.setScaleY(1f);
+        if (!running || !motion) return;
+        if (mode == APP || mode == COLOR) post(tick);
+        else if (isPhoto(mode) && img.getDrawable() != null) zoom(true);
+    }
+
+    /** Slow Ken Burns zoom on photos (hardware-accelerated, nearly free). */
+    private void zoom(final boolean in) {
+        img.animate().scaleX(in ? 1.07f : 1f).scaleY(in ? 1.07f : 1f).setDuration(40000)
+                .setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator())
+                .withEndAction(new Runnable() { @Override public void run() { if (running && motion) zoom(!in); } })
+                .start();
+    }
+
+    private final Runnable tick = new Runnable() {
+        @Override public void run() {
+            t += 0.02f;
+            invalidate();
+            if (running && motion && (mode == APP || mode == COLOR)) postDelayed(this, 50);   // ~20 fps is plenty for a slow drift
+        }
+    };
+
+    // ---------- aurora ----------
+
+    private void fadeTo(final int target) {
+        if (colorAnim != null) colorAnim.cancel();
+        if (color == 0) { color = target; invalidate(); return; }
+        final int from = color;
+        colorAnim = ValueAnimator.ofFloat(0f, 1f);
+        colorAnim.setDuration(700);
+        final ArgbEvaluator ev = new ArgbEvaluator();
+        colorAnim.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
+            @Override public void onAnimationUpdate(ValueAnimator a) {
+                color = (int) ev.evaluate((float) a.getAnimatedValue(), from, target);
+                invalidate();
+            }
+        });
+        colorAnim.start();
+    }
+
+    private static int shift(int col, float dh, float v) {
+        float[] hsv = new float[3];
+        Color.colorToHSV(col, hsv);
+        hsv[0] = (hsv[0] + dh + 360) % 360;
+        hsv[2] = Math.min(1f, hsv[2] * v);
+        return Color.HSVToColor(hsv);
+    }
+
+    private static int alpha(int col, int a) { return (col & 0x00FFFFFF) | (Math.max(0, Math.min(255, a)) << 24); }
+
+    @Override protected void onDraw(Canvas c) {
+        if ((mode != APP && mode != COLOR) || color == 0) return;
+        float w = getWidth(), h = getHeight();
+        if (w == 0) return;
+        if (shaders == null || shaderColor != color) {
+            int[] base = {150, 105, 65};                  // strength for light, medium, strong dim
+            int a = base[Math.max(0, Math.min(2, dim))];
+            int c1 = alpha(color, a), c2 = alpha(shift(color, 22, 0.95f), a * 3 / 4), c3 = alpha(shift(color, -18, 0.85f), a * 2 / 3);
+            shaders = new Shader[]{
+                    new RadialGradient(0, 0, w * 0.62f, new int[]{c1, alpha(c1, Color.alpha(c1) / 3), 0}, new float[]{0, 0.55f, 1}, Shader.TileMode.CLAMP),
+                    new RadialGradient(0, 0, w * 0.42f, new int[]{c2, 0}, null, Shader.TileMode.CLAMP),
+                    new RadialGradient(0, 0, w * 0.38f, new int[]{c3, 0}, null, Shader.TileMode.CLAMP)};
+            shaderColor = color;
+        }
+        float[][] pos = {
+                {w * (0.5f + 0.10f * (float) Math.sin(t * 0.7)), h * (1.02f + 0.05f * (float) Math.cos(t * 0.5))},
+                {w * (0.14f + 0.07f * (float) Math.cos(t * 0.6)), h * (0.18f + 0.08f * (float) Math.sin(t * 0.8))},
+                {w * (0.86f + 0.06f * (float) Math.sin(t * 0.5)), h * (0.30f + 0.08f * (float) Math.cos(t * 0.9))}};
+        for (int i = 0; i < 3; i++) {
+            m.setTranslate(pos[i][0], pos[i][1]);
+            shaders[i].setLocalMatrix(m);
+            p.setShader(shaders[i]);
+            c.drawRect(0, 0, w, h, p);
+        }
+    }
+}

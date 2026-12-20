@@ -11,6 +11,8 @@ A small, ad-free launcher for Google TV, optimized for AR glasses. Works on any 
 - Quick settings: brightness of RayNeo glasses, volume, Wi-Fi, audio output, Bluetooth, sleep timer, auto turn-off and screensaver.
 - Now playing controls.
 - Low battery warning.
+- Backgrounds: black, the selected app's colour, a custom colour, Bing's photo of the day, a painting of the day from the Art Institute of Chicago, or a photo from the device.
+- Custom accent colour.
 
 ![Continue watching](docs/cw.png)
 ![Quick settings](docs/panel.png)
