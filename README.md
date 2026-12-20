@@ -14,9 +14,12 @@ A minimal, ad-free home screen for **Google TV**, designed for **AR glasses** �
 - **Status**: clock, Wi-Fi and battery with charging indicator. On the Pocket TV the real pack battery is read
   from the vendor MCU (`Settings.Global battery` / `battery_discharging`), because Android reports a fake 50 %.
 - **Quick settings panel** (the status button, top right):
-  - RayNeo glasses (only shown when detected): brightness, volume, eye protection, quiet mode, button cheat sheet (GT series).
-  - Wi-Fi, Bluetooth, show/hide app names, edit Home apps, **sleep timer**, **sleep now**, system settings.
-  - Battery time-left estimate.
+  - RayNeo glasses (only shown when detected): brightness and quiet mode.
+  - Sound: media volume (follows the remote) and an **audio output** page (active output, switch output, pair Bluetooth headphones).
+  - Wi-Fi, Bluetooth, show/hide app names, edit Home apps.
+  - **Screensaver**: Google Ambient (Google Photos, art, nature), Jellyfin library backdrops or any installed one, start delay, photo settings.
+  - **Turn-off timer** (20 min – 2 h), **turn off when idle**, **turn off now**, system settings.
+  - **Use Google TV Home**: hands HOME back to the stock launcher; open AR Home from the apps row to switch back.
 - **Reorder like Google TV**: hold OK on an app → move it with ◀ ▶, remove it or open its app info.
 - **All apps**: hold OK on any app → open, add to / remove from Home, app info.
 - English and Spanish.
@@ -41,7 +44,8 @@ Requires `adb` and network debugging enabled on the device.
 
 Optional grants done by `install.sh`:
 - `WRITE_SECURE_SETTINGS` – control the RayNeo glasses, and re-enable the Home service if Android drops it.
-- Device admin (force-lock only) – *Sleep now* and the sleep timer.
+- Device admin (force-lock only) – *Turn off now* and the turn-off timer.
+- `WRITE_SETTINGS` (appops) – *Turn off when idle* and the screensaver delay.
 
 Scripted setup: `adb shell am start -n com.arhome.launcher/.HomeActivity --es set_pins "com.plexapp.android,org.jellyfin.androidtv"`
 
@@ -60,8 +64,10 @@ Pantalla de inicio minimalista y sin anuncios para **Google TV**, pensada para *
 - Solo tus apps, en una fila (vacía al principio: pulsa **+** para elegirlas).
 - Diseño para gafas: fondo negro (transparente en las gafas), sin bloques blancos, textos legibles.
 - Hora, Wi-Fi y batería real del pack (con indicador de carga).
-- Panel de ajustes rápidos: brillo, volumen, protección ocular y modo silencioso de las gafas RayNeo
-  (solo si se detectan), Wi-Fi, Bluetooth, mostrar nombres, editar apps, temporizador de reposo, reposo ahora.
+- Panel de ajustes rápidos: brillo y modo silencioso de las gafas RayNeo (solo si se detectan), volumen,
+  salida de audio (cambiar salida, emparejar auriculares), Wi-Fi, Bluetooth, mostrar nombres, editar apps,
+  salvapantallas (Ambient de Google con Google Fotos/arte/naturaleza, fondos de Jellyfin…), temporizador de apagado,
+  apagar si no se usa, apagar ahora y **usar el inicio de Google TV** (para volver, abre AR Home desde la fila de apps).
 - Mantén pulsado OK en una app del inicio para moverla con ◀ ▶ (como en Google TV) o quitarla.
 - En "Todas las apps", mantén pulsado OK para añadir/quitar del inicio o ver la información de la app.
 

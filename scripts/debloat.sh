@@ -13,7 +13,6 @@ adb connect "$D" >/dev/null 2>&1
 # browser...) stay available in "All apps"; just don't pin them if you don't use them.
 SUSPEND=(
   com.google.android.marvin.talkback          # TalkBack
-  com.google.android.apps.tv.dreamx           # "Ambient" screensaver with recommendations
   com.nes.skywayclient                        # vendor "Skyway" client: boot advertisement
   com.nes.leanbacklauncher.partnercustomizer  # promo channels for the stock launcher
   com.google.android.tvsetup.partnercustomizer

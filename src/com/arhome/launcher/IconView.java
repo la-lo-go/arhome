@@ -8,7 +8,7 @@ import android.view.View;
 public class IconView extends View {
     static final int SUN = 0, SPEAKER = 1, EYE = 2, MOON = 3, WIFI = 4, BT = 5, LABELS = 6, GRID = 7,
             GEAR = 8, TIMER = 9, POWER = 10, HELP = 11, PLUS = 12, BATTERY = 13, HEADPHONES = 14,
-            CHECK = 15, BACK = 16, OPEN = 17, MINUS = 18, INFO = 19;
+            CHECK = 15, BACK = 16, OPEN = 17, MINUS = 18, INFO = 19, HOME = 20, IMAGE = 21;
 
     private final int type;
     private int color = Ui.TEXT;
@@ -159,6 +159,24 @@ public class IconView extends View {
                 c.drawCircle(cx, cy, 9.5f * u, p);
                 c.drawLine(cx, cy - 1 * u, cx, cy + 5 * u, p);
                 c.drawPoint(cx, cy - 5 * u, p);
+                break;
+            case HOME:
+                path.reset();
+                path.moveTo(cx - 9 * u, cy - 1 * u); path.lineTo(cx, cy - 9 * u); path.lineTo(cx + 9 * u, cy - 1 * u);
+                c.drawPath(path, p);
+                path.reset();
+                path.moveTo(cx - 6.5f * u, cy - 3 * u); path.lineTo(cx - 6.5f * u, cy + 8 * u); path.lineTo(cx + 6.5f * u, cy + 8 * u);
+                path.lineTo(cx + 6.5f * u, cy - 3 * u);
+                c.drawPath(path, p);
+                break;
+            case IMAGE:
+                r.set(cx - 10 * u, cy - 8 * u, cx + 10 * u, cy + 8 * u);
+                c.drawRoundRect(r, 2.5f * u, 2.5f * u, p);
+                path.reset();
+                path.moveTo(cx - 10 * u, cy + 5 * u); path.lineTo(cx - 3 * u, cy - 2 * u); path.lineTo(cx + 2 * u, cy + 3 * u);
+                path.lineTo(cx + 5 * u, cy); path.lineTo(cx + 10 * u, cy + 5 * u);
+                c.drawPath(path, p);
+                c.drawCircle(cx + 5 * u, cy - 4 * u, 1.6f * u, p);
                 break;
             case BATTERY:
                 r.set(cx - 9 * u, cy - 5 * u, cx + 7 * u, cy + 5 * u);

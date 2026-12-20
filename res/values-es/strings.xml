@@ -75,4 +75,20 @@
     <string name="idle_off">Apagar si no se usa</string>
     <string name="idle_after">Tras %1$s sin usar</string>
     <string name="never">Nunca</string>
+    <string name="screensaver">Salvapantallas</string>
+    <string name="saver_none">Ninguno</string>
+    <string name="saver_none_sub">La pantalla solo se apaga al no usarla</string>
+    <string name="saver_ambient">Ambient de Google</string>
+    <string name="saver_ambient_sub">Google Fotos, arte y fotos de naturaleza</string>
+    <string name="saver_jellyfin_sub">Fondos de tu biblioteca</string>
+    <string name="saver_colors">Colores</string>
+    <string name="saver_options">Opciones</string>
+    <string name="saver_start">Empieza tras</string>
+    <string name="saver_after">tras %1$s</string>
+    <string name="saver_customize">Elegir fotos y estilo</string>
+    <string name="use_stock">Usar el inicio de Google TV</string>
+    <string name="use_stock_sub">Para volver, abre AR Home desde la fila de apps</string>
+    <string name="back_to_arhome">AR Home vuelve a ser tu pantalla de inicio</string>
+    <string name="out_choose">Cambiar salida</string>
+    <string name="out_choose_sub">Elige entre las salidas conectadas</string>
 </resources>

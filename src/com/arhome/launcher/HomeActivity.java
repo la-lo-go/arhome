@@ -649,6 +649,10 @@ public class HomeActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        if (Prefs.stockMode(this)) {   // opened from Google TV's app list: AR Home is Home again
+            Prefs.setStockMode(this, false);
+            android.widget.Toast.makeText(this, R.string.back_to_arhome, android.widget.Toast.LENGTH_LONG).show();
+        }
         BootReceiver.ensureHomeService(this);
         buildCards(false);
         refreshClock();

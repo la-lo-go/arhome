@@ -25,7 +25,7 @@ public class HomeKeyService extends AccessibilityService {
     }
 
     @Override protected boolean onKeyEvent(KeyEvent e) {
-        if (e.getKeyCode() == KeyEvent.KEYCODE_HOME) {
+        if (e.getKeyCode() == KeyEvent.KEYCODE_HOME && !Prefs.stockMode(this)) {
             if (e.getAction() == KeyEvent.ACTION_UP && !e.isCanceled()) goHome();
             return true; // consume both down and up so launcherx never sees it
         }
@@ -33,6 +33,7 @@ public class HomeKeyService extends AccessibilityService {
     }
 
     @Override public void onAccessibilityEvent(AccessibilityEvent ev) {
+        if (Prefs.stockMode(this)) return;
         if (ev.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
                 && ev.getPackageName() != null && STOCK.contentEquals(ev.getPackageName())) {
             goHome();
@@ -41,7 +42,17 @@ public class HomeKeyService extends AccessibilityService {
 
     @Override protected void onServiceConnected() {
         super.onServiceConnected();
-        goHome(); // at boot the stock launcher comes up first
+        if (!Prefs.stockMode(this)) goHome(); // at boot the stock launcher comes up first
+    }
+
+    /** Switch to the stock Google TV Home; opening AR Home again switches back. */
+    static void openStock(android.content.Context c) {
+        Prefs.setStockMode(c, true);
+        Intent i = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setPackage(STOCK)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try { c.startActivity(i); } catch (Exception e) {
+            Prefs.setStockMode(c, false);
+        }
     }
 
     @Override public void onInterrupt() {}

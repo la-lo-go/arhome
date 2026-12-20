@@ -4,6 +4,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.graphics.*;
 import android.graphics.drawable.GradientDrawable;
+import android.content.ComponentName;
+import android.content.pm.ServiceInfo;
 import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
 import android.view.ViewGroup;
@@ -162,6 +164,16 @@ public class QuickPanel extends FrameLayout {
         action(IconView.GRID, c.getString(R.string.edit_home), null, new Runnable() {
             @Override public void run() { host.openPicker(); }
         });
+        if (Power.canWrite(c) && !Power.savers(c).isEmpty()) {
+            action(IconView.IMAGE, c.getString(R.string.screensaver), saverText(c), new Runnable() {
+                @Override public void run() { saverPage(); }
+            });
+        }
+        if (Ui.usable(c, HomeKeyService.STOCK)) {
+            action(IconView.HOME, c.getString(R.string.use_stock), c.getString(R.string.use_stock_sub), new Runnable() {
+                @Override public void run() { close(); HomeKeyService.openStock(c); }
+            });
+        }
         if (SleepReceiver.available(c)) {
             final TextView[] sub = new TextView[1];
             View timer = action(IconView.TIMER, c.getString(R.string.sleep_timer), timerText(c), null);
@@ -174,16 +186,11 @@ public class QuickPanel extends FrameLayout {
                     sub[0].setText(timerText(c));
                 }
             });
-            // screen-off after inactivity (system setting; video apps keep the screen on while playing)
-            if (Settings.System.canWrite(c)) {
+            if (Power.canWrite(c)) {
                 final View idle = action(IconView.MOON, c.getString(R.string.idle_off), idleText(c), null);
                 idle.setOnClickListener(new OnClickListener() {
                     @Override public void onClick(View v) {
-                        int cur = Settings.System.getInt(c.getContentResolver(), Settings.System.SCREEN_OFF_TIMEOUT, 600000) / 60000;
-                        int next = IDLE_MIN[0];
-                        for (int i = 0; i < IDLE_MIN.length; i++) if (IDLE_MIN[i] == cur) { next = IDLE_MIN[(i + 1) % IDLE_MIN.length]; break; }
-                        Settings.System.putInt(c.getContentResolver(), Settings.System.SCREEN_OFF_TIMEOUT,
-                                next == 0 ? Integer.MAX_VALUE : next * 60000);
+                        Power.setIdleOff(c, next(IDLE_MIN, Power.idleOff(c)));
                         ((TextView) idle.getTag()).setText(idleText(c));
                     }
                 });
@@ -198,10 +205,86 @@ public class QuickPanel extends FrameLayout {
     /** Idle screen-off choices in minutes; 0 = never. */
     private static final int[] IDLE_MIN = {5, 10, 15, 30, 60, 0};
 
+    private static final int[] SAVER_MIN = {1, 2, 5, 10, 15, 30};
+
+    private static int next(int[] opts, int cur) {
+        for (int i = 0; i < opts.length; i++) if (opts[i] == cur) return opts[(i + 1) % opts.length];
+        for (int o : opts) if (o > cur && o != 0) return o;
+        return opts[0];
+    }
+
     private String idleText(Context c) {
-        int ms = Settings.System.getInt(c.getContentResolver(), Settings.System.SCREEN_OFF_TIMEOUT, 600000);
-        if (ms <= 0 || ms >= Integer.MAX_VALUE / 2) return c.getString(R.string.never);
-        return c.getString(R.string.idle_after, HomeActivity.duration(c, Math.max(1, ms / 60000)));
+        int m = Power.idleOff(c);
+        return m == Power.NEVER ? c.getString(R.string.never) : c.getString(R.string.idle_after, HomeActivity.duration(c, m));
+    }
+
+    private String saverText(Context c) {
+        if (!Power.saverEnabled(c)) return c.getString(R.string.off);
+        String name = c.getString(R.string.off);
+        ComponentName cur = Power.saver(c);
+        for (ServiceInfo si : Power.savers(c))
+            if (cur != null && cur.getPackageName().equals(si.packageName) && cur.getClassName().equals(si.name)) name = Power.saverName(c, si);
+        return name + "  ·  " + c.getString(R.string.saver_after, HomeActivity.duration(c, Power.saverDelay(c)));
+    }
+
+    private void saverPage() {
+        final Context c = getContext();
+        openPage(c.getString(R.string.screensaver));
+        ComponentName cur = Power.saverEnabled(c) ? Power.saver(c) : null;
+        View check = cur == null ? checkMark(c) : null;
+        action(IconView.POWER, c.getString(R.string.saver_none), c.getString(R.string.saver_none_sub), new Runnable() {
+            @Override public void run() { Power.setSaver(c, null); saverPage(); }
+        });
+        attach(check);
+        for (final ServiceInfo si : Power.savers(c)) {
+            final ComponentName cn = new ComponentName(si.packageName, si.name);
+            boolean on = cn.equals(cur);
+            action(IconView.IMAGE, Power.saverName(c, si), Power.saverDesc(c, si), new Runnable() {
+                @Override public void run() { Power.setSaver(c, cn); saverPage(); }
+            });
+            attach(on ? checkMark(c) : null);
+        }
+        if (cur != null) {
+            section(c.getString(R.string.saver_options));
+            final View delay = action(IconView.TIMER, c.getString(R.string.saver_start), HomeActivity.duration(c, Power.saverDelay(c)), null);
+            delay.setOnClickListener(new OnClickListener() {
+                @Override public void onClick(View v) {
+                    Power.setSaverDelay(c, next(SAVER_MIN, Power.saverDelay(c)));
+                    ((TextView) delay.getTag()).setText(HomeActivity.duration(c, Power.saverDelay(c)));
+                }
+            });
+            for (final ServiceInfo si : Power.savers(c)) {
+                if (!new ComponentName(si.packageName, si.name).equals(cur)) continue;
+                final Intent set = Power.saverSettings(c, si);
+                if (set != null) action(IconView.GEAR, c.getString(R.string.saver_customize), Power.saverDesc(c, si), new Runnable() {
+                    @Override public void run() { try { c.startActivity(set); } catch (Exception ignored) {} }
+                });
+            }
+        }
+        focusCheckedOrFirst();
+    }
+
+    private View checkMark(Context c) {
+        IconView ck = new IconView(c, IconView.CHECK);
+        ck.setColor(Ui.ACCENT);
+        ck.setLayoutParams(new LinearLayout.LayoutParams(Ui.dp(c, 24), Ui.dp(c, 24)));
+        return ck;
+    }
+
+    /** Adds a trailing view (check mark) to the last row. */
+    private void attach(View v) {
+        if (v == null) return;
+        LinearLayout last = (LinearLayout) list.getChildAt(list.getChildCount() - 1);
+        last.addView(v);
+        last.setTag(R.id.checked, Boolean.TRUE);
+    }
+
+    private void focusCheckedOrFirst() {
+        for (int i = 0; i < list.getChildCount(); i++) {
+            View v = list.getChildAt(i);
+            if (Boolean.TRUE.equals(v.getTag(R.id.checked))) { v.requestFocus(); return; }
+        }
+        if (list.getChildCount() > 2) list.getChildAt(2).requestFocus();
     }
 
     private String timerText(Context c) {
@@ -268,7 +351,15 @@ public class QuickPanel extends FrameLayout {
             }
             row(Audio.icon(d), Audio.name(c, d), c.getString(i == 0 ? R.string.out_active : R.string.out_available), check);
         }
-        hint(c.getString(R.string.out_auto), Ui.TEXT_DIM);
+        final Intent pick = new Intent("com.android.systemui.TV_MEDIA_OUTPUT_DIALOG").setPackage("com.android.systemui")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        if (pick.resolveActivity(c.getPackageManager()) != null) {
+            action(IconView.SPEAKER, c.getString(R.string.out_choose), c.getString(R.string.out_choose_sub), new Runnable() {
+                @Override public void run() { close(); Audio.start(c, pick); }
+            });
+        } else {
+            hint(c.getString(R.string.out_auto), Ui.TEXT_DIM);
+        }
         section(c.getString(R.string.bluetooth));
         action(IconView.PLUS, c.getString(R.string.pair_headphones), null, new Runnable() {
             @Override public void run() { Audio.openAccessories(c, true); }

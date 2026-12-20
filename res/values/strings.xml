@@ -76,4 +76,20 @@
     <string name="idle_off">Turn off when idle</string>
     <string name="idle_after">After %1$s without use</string>
     <string name="never">Never</string>
+    <string name="screensaver">Screensaver</string>
+    <string name="saver_none">None</string>
+    <string name="saver_none_sub">The screen just turns off when idle</string>
+    <string name="saver_ambient">Google Ambient</string>
+    <string name="saver_ambient_sub">Google Photos, art and nature photos</string>
+    <string name="saver_jellyfin_sub">Backdrops from your library</string>
+    <string name="saver_colors">Colours</string>
+    <string name="saver_options">Options</string>
+    <string name="saver_start">Starts after</string>
+    <string name="saver_after">after %1$s</string>
+    <string name="saver_customize">Choose photos and style</string>
+    <string name="use_stock">Use Google TV Home</string>
+    <string name="use_stock_sub">To come back, open AR Home from the apps row</string>
+    <string name="back_to_arhome">AR Home is your Home screen again</string>
+    <string name="out_choose">Switch output</string>
+    <string name="out_choose_sub">Choose between connected outputs</string>
 </resources>

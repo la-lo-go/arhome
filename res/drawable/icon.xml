@@ -1,5 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
-    <gradient android:startColor="#7C5CFF" android:endColor="#00C2FF" android:angle="45"/>
-    <size android:width="96dp" android:height="96dp"/>
-</shape>
+<!-- AR Home: AR glasses on a violet-to-cyan disc -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="96dp" android:height="96dp" android:viewportWidth="96" android:viewportHeight="96">
+    <path android:pathData="M48,0a48,48 0 1,1 0,96a48,48 0 1,1 0,-96z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="10" android:startY="86" android:endX="86" android:endY="10"
+                android:startColor="#FF5B3CF0" android:endColor="#FF00B8F0"/>
+        </aapt:attr>
+    </path>
+    <path android:fillColor="#00000000" android:strokeColor="#FFF4F4F8" android:strokeWidth="5" android:strokeLineJoin="round"
+        android:pathData="M18,40h60v10a10,10 0,0 1,-10,10h-8a10,10 0,0 1,-9.5,-7l-1.5,-4h-2l-1.5,4a10,10 0,0 1,-9.5,7h-8a10,10 0,0 1,-10,-10z"/>
+    <path android:fillColor="#00000000" android:strokeColor="#FFF4F4F8" android:strokeWidth="5" android:strokeLineCap="round"
+        android:pathData="M18,42l-6,-6M78,42l6,-6"/>
+</vector>
