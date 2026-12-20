@@ -148,6 +148,11 @@
     <string name="bg_art_sub">Art Institute of Chicago · public domain</string>
     <string name="bg_photo">Photo from this device</string>
     <string name="bg_photo_sub">Choose a photo</string>
+    <string name="bg_pinned_pic">Pinned picture</string>
+    <string name="bg_pinned_sub">Kept from a picture of the day</string>
+    <string name="accent_from_bg">From background</string>
+    <string name="accent_from_bg_sub">Colour taken from the picture</string>
+    <string name="accent_from_bg_off">Needs a picture background</string>
     <string name="bg_motion">Motion</string>
     <string name="bg_motion_sub">Slow drift or zoom</string>
     <string name="bg_dim">Dim</string>

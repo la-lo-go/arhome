@@ -24,7 +24,7 @@ import android.widget.ImageView;
  * from the device) dimmed so the clock and the apps stay readable.
  */
 final class Backdrop extends FrameLayout {
-    static final int BLACK = 0, APP = 1, COLOR = 2, DAILY = 3, ART = 4, PHOTO = 5;
+    static final int BLACK = 0, APP = 1, COLOR = 2, DAILY = 3, ART = 4, PHOTO = 5, PINNED = 6;
     static final int NEUTRAL = 0xFF6B7280;        // aurora colour when an app has no brand colour
 
     private final FrameLayout photoBox;            // holds both pictures; only this one is zoomed
@@ -42,6 +42,8 @@ final class Backdrop extends FrameLayout {
     private Shader[] shaders;
     private float t;
     private int loadSeq;
+    /** Runs on the main thread when the accent changed because the background picture did. */
+    Runnable onAccent;
 
     Backdrop(Context c) {
         super(c);
@@ -61,7 +63,7 @@ final class Backdrop extends FrameLayout {
         addView(scrim, new LayoutParams(-1, -1));
     }
 
-    static boolean isPhoto(int mode) { return mode == DAILY || mode == ART || mode == PHOTO; }
+    static boolean isPhoto(int mode) { return mode == DAILY || mode == ART || mode == PHOTO || mode == PINNED; }
 
     /** Re-read the settings (call after any change and in onResume). */
     void apply() {
@@ -83,6 +85,16 @@ final class Backdrop extends FrameLayout {
         }
         restartMotion();
         invalidate();
+        if (old != mode) refreshAccent();
+    }
+
+    /** "Accent from background": re-derive the accent and tell the host if it moved. */
+    private void refreshAccent() {
+        Context c = getContext();
+        if (Prefs.accent(c) != Ui.ACCENT_BG) return;
+        int before = Ui.ACCENT;
+        Ui.refreshAccent(c);
+        if (before != Ui.ACCENT && onAccent != null) onAccent.run();
     }
 
     private void showBox() {
@@ -166,9 +178,12 @@ final class Backdrop extends FrameLayout {
             Wallpapers.IO.execute(new Runnable() {
                 @Override public void run() {
                     final Bitmap b = Wallpapers.load(c, which, w, h);
+                    final int dom = b == null ? 0 : Thumbs.dominant(b);
                     post(new Runnable() {
                         @Override public void run() {
                             if (seq != loadSeq || mode != which || b == null) return;
+                            Prefs.setBgDominant(c, dom == Ui.TEXT ? 0 : dom);
+                            refreshAccent();
                             show(b, key);
                         }
                     });
@@ -230,7 +245,7 @@ final class Backdrop extends FrameLayout {
 
     /** Slow Ken Burns zoom on photos (hardware-accelerated, nearly free). It keeps going across picture changes. */
     private void zoom(final boolean in) {
-        photoBox.animate().scaleX(in ? 1.07f : 1f).scaleY(in ? 1.07f : 1f).setDuration(40000)
+        photoBox.animate().scaleX(in ? 1.035f : 1f).scaleY(in ? 1.035f : 1f).setDuration(90000)
                 .setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator())
                 .withEndAction(new Runnable() { @Override public void run() { if (zooming && running && motion) zoom(!in); } })
                 .start();

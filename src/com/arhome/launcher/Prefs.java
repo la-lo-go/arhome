@@ -65,6 +65,10 @@ final class Prefs {
     static void setWallPick(Context c, int mode, int v) { sp(c).edit().putInt("wall_pick_" + mode, v).apply(); }
     static int wallGot(Context c, int mode) { return sp(c).getInt("wall_got_" + mode, -1); }
     static int wallCount(Context c, int mode) { return sp(c).getInt("wall_count_" + mode, mode == Backdrop.DAILY ? 8 : 72); }
+    /** Vivid colour of the picture currently in front (0 = none / greyish). */
+    static int bgDominant(Context c) { return sp(c).getInt("bg_dominant", 0); }
+    static void setBgDominant(Context c, int v) { sp(c).edit().putInt("bg_dominant", v).apply(); }
+    static void setWallCaption(Context c, int mode, String cap) { sp(c).edit().putString("wall_cap_" + mode, cap).apply(); }
     static int accentCustom(Context c) { return sp(c).getInt("accent_custom", 0xFF5CD3F2); }
     static void setAccentCustom(Context c, int v) { sp(c).edit().putInt("accent_custom", v).apply(); }
     static boolean glow(Context c) { return sp(c).getBoolean("glow", true); }
