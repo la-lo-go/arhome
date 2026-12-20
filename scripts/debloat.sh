@@ -9,12 +9,9 @@ D=${1:?device ip}
 A="adb -s $D"
 adb connect "$D" >/dev/null 2>&1
 
+# Only background junk is suspended: apps you may want to open (Netflix, YouTube Music, Play Games,
+# browser...) stay available in "All apps"; just don't pin them if you don't use them.
 SUSPEND=(
-  com.google.android.youtube.tvmusic          # YouTube Music
-  com.google.android.play.games               # Play Games
-  com.netflix.ninja                           # Netflix (preinstalled)
-  com.netflix.tokenmanager
-  com.nes.browser                             # vendor browser
   com.google.android.marvin.talkback          # TalkBack
   com.google.android.apps.tv.dreamx           # "Ambient" screensaver with recommendations
   com.nes.skywayclient                        # vendor "Skyway" client: boot advertisement

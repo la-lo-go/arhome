@@ -7,7 +7,7 @@ import android.view.View;
 /** Small line icons drawn with Canvas so they stay crisp and need no assets. */
 public class IconView extends View {
     static final int SUN = 0, SPEAKER = 1, EYE = 2, MOON = 3, WIFI = 4, BT = 5, LABELS = 6, GRID = 7,
-            GEAR = 8, TIMER = 9, POWER = 10, HELP = 11, PLUS = 12, BATTERY = 13;
+            GEAR = 8, TIMER = 9, POWER = 10, HELP = 11, PLUS = 12, BATTERY = 13, HEADPHONES = 14;
 
     private final int type;
     private int color = Ui.TEXT;
@@ -72,6 +72,14 @@ public class IconView extends View {
                 }
                 p.setStyle(Paint.Style.FILL);
                 c.drawCircle(cx, cy + 6 * u, 1.6f * u, p);
+                break;
+            case HEADPHONES:
+                r.set(cx - 8 * u, cy - 8 * u, cx + 8 * u, cy + 8 * u);
+                c.drawArc(r, 180, 180, false, p);
+                c.drawLine(cx - 8 * u, cy, cx - 8 * u, cy + 4 * u, p);
+                c.drawLine(cx + 8 * u, cy, cx + 8 * u, cy + 4 * u, p);
+                r.set(cx - 10 * u, cy + 1 * u, cx - 5 * u, cy + 9 * u); c.drawRoundRect(r, 2 * u, 2 * u, p);
+                r.set(cx + 5 * u, cy + 1 * u, cx + 10 * u, cy + 9 * u); c.drawRoundRect(r, 2 * u, 2 * u, p);
                 break;
             case BT:
                 path.reset();

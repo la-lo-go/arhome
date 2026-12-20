@@ -65,4 +65,13 @@
     <string name="app_info">Información de la app</string>
     <string name="hold_hint">Mantén pulsado OK en una app para ver más opciones</string>
     <string name="remove_short">Quitar</string>
+    <string name="sound">Sonido</string>
+    <string name="audio_output">Salida de audio</string>
+    <string name="out_glasses">Gafas (HDMI)</string>
+    <string name="out_hdmi">HDMI</string>
+    <string name="out_speaker">Altavoz</string>
+    <string name="out_headphones">Auriculares</string>
+    <string name="pair_headphones">Emparejar auriculares Bluetooth</string>
+    <string name="bt_devices">Dispositivos Bluetooth</string>
+    <string name="sound_settings">Ajustes de sonido</string>
 </resources>

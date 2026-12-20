@@ -66,4 +66,13 @@
     <string name="app_info">App info</string>
     <string name="hold_hint">Hold OK on an app for more options</string>
     <string name="remove_short">Remove</string>
+    <string name="sound">Sound</string>
+    <string name="audio_output">Audio output</string>
+    <string name="out_glasses">Glasses (HDMI)</string>
+    <string name="out_hdmi">HDMI</string>
+    <string name="out_speaker">Speaker</string>
+    <string name="out_headphones">Headphones</string>
+    <string name="pair_headphones">Pair Bluetooth headphones</string>
+    <string name="bt_devices">Bluetooth devices</string>
+    <string name="sound_settings">Sound settings</string>
 </resources>

@@ -124,12 +124,6 @@ final class Ui {
             ImageView iv = new ImageView(c);
             iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
             iv.setImageDrawable(b);
-            // Light banners (YouTube, Play Store...) are big white slabs on AR glasses:
-            // show them "smart-inverted" (dark background, same hues), like a dark-mode logo.
-            if (isLight(b)) {
-                iv.setColorFilter(new ColorMatrixColorFilter(smartInvert()));
-                card.setBackground(round(Color.BLACK, r));
-            }
             card.addView(iv, new FrameLayout.LayoutParams(-1, -1));
         } else {
             int brand = brand(c, pkg);
@@ -154,45 +148,6 @@ final class Ui {
         }
         attachRing(card, r);
         return card;
-    }
-
-    /** Mean luminance of the drawable's border area (where the background shows). */
-    static boolean isLight(Drawable d) {
-        try {
-            Bitmap bm = Bitmap.createBitmap(64, 36, Bitmap.Config.ARGB_8888);
-            d.setBounds(0, 0, 64, 36);
-            d.draw(new Canvas(bm));
-            double sum = 0;
-            int n = 0;
-            for (int y = 0; y < 36; y++) for (int x = 0; x < 64; x++) {
-                if (x > 3 && x < 60 && y > 3 && y < 32) continue; // border ring only
-                int p = bm.getPixel(x, y);
-                sum += (0.2126 * Color.red(p) + 0.7152 * Color.green(p) + 0.0722 * Color.blue(p)) / 255.0 * (Color.alpha(p) / 255.0);
-                n++;
-            }
-            bm.recycle();
-            return sum / n > 0.72;
-        } catch (Exception e) {
-            return false;
-        }
-    }
-
-    /** Invert luminance, keep hue: invert RGB, then rotate hue 180 degrees. */
-    static ColorMatrix smartInvert() {
-        ColorMatrix inv = new ColorMatrix(new float[]{
-                -1, 0, 0, 0, 255,
-                0, -1, 0, 0, 255,
-                0, 0, -1, 0, 255,
-                0, 0, 0, 1, 0});
-        float lr = 0.213f, lg = 0.715f, lb = 0.072f;
-        ColorMatrix hue = new ColorMatrix(new float[]{
-                2 * lr - 1, 2 * lg, 2 * lb, 0, 0,
-                2 * lr, 2 * lg - 1, 2 * lb, 0, 0,
-                2 * lr, 2 * lg, 2 * lb - 1, 0, 0,
-                0, 0, 0, 1, 0});
-        ColorMatrix m = new ColorMatrix();
-        m.setConcat(hue, inv);
-        return m;
     }
 
     static void attachRing(View card, float r) {
@@ -264,14 +219,29 @@ final class Ui {
         return col;
     }
 
+    /** Every launchable app (TV and phone-style), one entry per package, TV entry preferred. */
     static List<ResolveInfo> tvApps(Context c) {
-        Intent i = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER);
-        List<ResolveInfo> out = new ArrayList<>();
-        for (ResolveInfo ri : c.getPackageManager().queryIntentActivities(i, 0)) {
-            if (ri.activityInfo.packageName.equals(c.getPackageName())) continue;
-            if ((ri.activityInfo.applicationInfo.flags & ApplicationInfo.FLAG_SUSPENDED) != 0) continue;
-            out.add(ri);
+        PackageManager pm = c.getPackageManager();
+        java.util.LinkedHashMap<String, ResolveInfo> byPkg = new java.util.LinkedHashMap<>();
+        String[] cats = {Intent.CATEGORY_LEANBACK_LAUNCHER, Intent.CATEGORY_LAUNCHER};
+        for (String cat : cats) {
+            Intent i = new Intent(Intent.ACTION_MAIN).addCategory(cat);
+            for (ResolveInfo ri : pm.queryIntentActivities(i, 0)) {
+                String pkg = ri.activityInfo.packageName;
+                if (pkg.equals(c.getPackageName()) || byPkg.containsKey(pkg)) continue;
+                ApplicationInfo ai = ri.activityInfo.applicationInfo;
+                if (!ai.enabled || (ai.flags & ApplicationInfo.FLAG_SUSPENDED) != 0) continue;
+                byPkg.put(pkg, ri);
+            }
         }
+        List<ResolveInfo> out = new ArrayList<>(byPkg.values());
+        final java.text.Collator col = java.text.Collator.getInstance();
+        final PackageManager fpm = pm;
+        java.util.Collections.sort(out, new java.util.Comparator<ResolveInfo>() {
+            @Override public int compare(ResolveInfo a, ResolveInfo b) {
+                return col.compare(String.valueOf(a.loadLabel(fpm)), String.valueOf(b.loadLabel(fpm)));
+            }
+        });
         return out;
     }
 

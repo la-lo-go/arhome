@@ -5,6 +5,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.graphics.*;
 import android.graphics.drawable.GradientDrawable;
+import android.media.AudioManager;
 import android.provider.Settings;
 import android.view.Gravity;
 import android.view.KeyEvent;
@@ -18,6 +19,20 @@ import android.widget.TextView;
 /** Side panel (like Google TV's quick settings) opened from the status button. */
 public class QuickPanel extends FrameLayout {
     private final HomeActivity host;
+    private SliderView volumeSlider;
+    private final android.content.BroadcastReceiver volumeRx = new android.content.BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) { syncVolume(); }
+    };
+
+    @Override protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        getContext().registerReceiver(volumeRx, new android.content.IntentFilter("android.media.VOLUME_CHANGED_ACTION"));
+    }
+
+    @Override protected void onDetachedFromWindow() {
+        try { getContext().unregisterReceiver(volumeRx); } catch (Exception ignored) {}
+        super.onDetachedFromWindow();
+    }
     private final LinearLayout list;
     private final int width;
     private boolean open;
@@ -82,8 +97,12 @@ public class QuickPanel extends FrameLayout {
         if (Glasses.present(c)) {
             section(Glasses.model(c));
             if (Glasses.canWrite(c)) {
-                slider(IconView.SUN, R.string.brightness, Glasses.BRIGHTNESS, Glasses.BRIGHTNESS_MAX, 12, 1);
-                slider(IconView.SPEAKER, R.string.volume, Glasses.VOLUME, Glasses.VOLUME_MAX, 26, 0);
+                // glass_luminance is a 0-based level index (0..lv_num-1); shown 1-based
+                final int lv = Math.max(1, Glasses.get(c, Glasses.BRIGHTNESS_MAX, 12));
+                slider(IconView.SUN, R.string.brightness, 0, lv - 1, 1, new Level() {
+                    @Override public int get() { return Math.min(lv - 1, Glasses.get(c, Glasses.BRIGHTNESS, 0)); }
+                    @Override public boolean set(int v) { return Glasses.set(c, Glasses.BRIGHTNESS, v); }
+                });
                 if (Glasses.get(c, Glasses.EYE_SUPPORTED, 0) == 1)
                     toggle(IconView.EYE, c.getString(R.string.eye_protection), c.getString(R.string.eye_protection_sub),
                             Glasses.get(c, Glasses.EYE, 0) == 1, new Toggle() {
@@ -107,10 +126,24 @@ public class QuickPanel extends FrameLayout {
             });
         }
 
+        // ---- sound (the real media volume: works for glasses, HDMI and Bluetooth alike) ----
+        section(c.getString(R.string.sound));
+        final AudioManager am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
+        volumeSlider = slider(IconView.SPEAKER, R.string.volume, 0, am.getStreamMaxVolume(AudioManager.STREAM_MUSIC), 0, new Level() {
+            @Override public int get() { return am.getStreamVolume(AudioManager.STREAM_MUSIC); }
+            @Override public boolean set(int v) { am.setStreamVolume(AudioManager.STREAM_MUSIC, v, 0); return true; }
+        });
+        View out = action(IconView.HEADPHONES, c.getString(R.string.audio_output), Audio.currentOutput(c), null);
+        out.setOnClickListener(new OnClickListener() {
+            @Override public void onClick(View v) { Audio.showOutputs(c); }
+        });
+
         // ---- connection ----
         section(c.getString(R.string.connection));
         action(IconView.WIFI, c.getString(R.string.wifi), host.wifiSummary(), settings(Settings.ACTION_WIFI_SETTINGS));
-        action(IconView.BT, c.getString(R.string.bluetooth), c.getString(R.string.bluetooth_sub), settings(Settings.ACTION_BLUETOOTH_SETTINGS));
+        action(IconView.BT, c.getString(R.string.bluetooth), c.getString(R.string.bluetooth_sub), new Runnable() {
+            @Override public void run() { Audio.openAccessories(c, false); }
+        });
 
         // ---- home screen ----
         section(c.getString(R.string.launcher));
@@ -229,21 +262,29 @@ public class QuickPanel extends FrameLayout {
         });
     }
 
-    private void slider(int icon, int title, final String key, String maxKey, int defMax, final int min) {
+    interface Level { int get(); boolean set(int v); }
+
+    /** D-pad left/right slider row. {@code shown} is added to the value for display (1-based levels). */
+    private SliderView slider(int icon, int title, final int min, final int max, int shown, final Level lvl) {
         final Context c = getContext();
-        final int max = Math.max(1, Glasses.get(c, maxKey, defMax));
-        final SliderView sl = new SliderView(c, min, max, Glasses.get(c, key, min));
-        final LinearLayout row = row(icon, c.getString(title), null, sl);
-        row.setOnKeyListener(new OnKeyListener() {
+        final SliderView sl = new SliderView(c, min, max, lvl.get(), shown);
+        row(icon, c.getString(title), null, sl).setOnKeyListener(new OnKeyListener() {
             @Override public boolean onKey(View v, int code, KeyEvent e) {
                 if (e.getAction() != KeyEvent.ACTION_DOWN) return false;
                 int d = code == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : code == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 0;
                 if (d == 0) return false;
                 int nv = Math.max(min, Math.min(max, sl.value + d));
-                if (nv != sl.value && Glasses.set(c, key, nv)) sl.set(nv);
+                if (nv != sl.value && lvl.set(nv)) sl.set(nv);
                 return true; // keep focus in the panel
             }
         });
+        sl.level = lvl;
+        return sl;
+    }
+
+    /** Called when the volume keys change the media volume while the panel is open. */
+    void syncVolume() {
+        if (volumeSlider != null && volumeSlider.level != null) volumeSlider.set(volumeSlider.level.get());
     }
 
     // ---------- small widgets ----------
@@ -274,14 +315,15 @@ public class QuickPanel extends FrameLayout {
 
     static class SliderView extends View {
         int value;
-        final int min, max;
+        final int min, max, shown;
+        Level level;
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint tp = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF r = new RectF();
 
-        SliderView(Context c, int min, int max, int v) {
+        SliderView(Context c, int min, int max, int v, int shown) {
             super(c);
-            this.min = min; this.max = max; this.value = v;
+            this.min = min; this.max = max; this.value = v; this.shown = shown;
             tp.setColor(Ui.TEXT_DIM);
             tp.setTextSize(Ui.dp(c, 13));
             tp.setTextAlign(Paint.Align.RIGHT);
@@ -293,7 +335,7 @@ public class QuickPanel extends FrameLayout {
 
         @Override protected void onDraw(Canvas c) {
             float h = getHeight(), w = getWidth(), d = getResources().getDisplayMetrics().density;
-            String txt = value + "/" + max;
+            String txt = (value + shown) + "/" + (max + shown);
             float tw = 40 * d;
             c.drawText(txt, w, h / 2 + 5 * d, tp);
             float x0 = 0, x1 = w - tw - 8 * d, th = 6 * d, cy = h / 2;

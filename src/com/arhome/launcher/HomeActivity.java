@@ -303,7 +303,8 @@ public class HomeActivity extends Activity {
         ll.topMargin = Ui.dp(this, 22);
         label.setVisibility(showLabel ? View.VISIBLE : View.GONE);
         cell.addView(label, ll);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+        // fixed cell width (card + label overhang) so spacing is identical with or without names
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(w + Ui.dp(this, 20), -2);
         if (!cells.isEmpty()) lp.leftMargin = gap - Ui.dp(this, 20);
         row.addView(cell, lp);
         cells.add(cell);
