@@ -11,7 +11,7 @@ import android.os.SystemClock;
 
 /** Sleep now / sleep timer. Uses DevicePolicyManager.lockNow(), which turns the screen off. */
 public class SleepReceiver extends BroadcastReceiver {
-    static final int[] OPTIONS_MIN = {0, 15, 30, 60, 90, 120};
+    static final int[] OPTIONS_MIN = {0, 20, 30, 45, 60, 90, 120};
     private static final String PREF = "sleep_at_elapsed";
 
     static boolean available(Context c) {

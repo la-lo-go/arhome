@@ -179,7 +179,10 @@ public class HomeActivity extends Activity {
         scrim.setVisibility(View.GONE);
         root.addView(scrim, new FrameLayout.LayoutParams(-1, -1));
         panel = new QuickPanel(this);
-        root.addView(panel, new FrameLayout.LayoutParams(panel.panelWidth(), -1, Gravity.END));
+        FrameLayout.LayoutParams pl = new FrameLayout.LayoutParams(panel.panelWidth(), -1, Gravity.END);
+        int pm = QuickPanel.margin(this);   // floating, away from the soft edges of the glasses' image
+        pl.setMargins(0, pm, pm + Ui.dp(this, 12), pm);
+        root.addView(panel, pl);
 
         setContentView(root);
         handleIntent(getIntent());
@@ -293,8 +296,12 @@ public class HomeActivity extends Activity {
         cell.setClipChildren(false);
         cell.setTag(pkg);
         cell.addView(card, new LinearLayout.LayoutParams(w, hgt));
-        card.setOutlineSpotShadowColor(brand);
-        card.setOutlineAmbientShadowColor(brand);
+        // no elevation shadow (it is lit from the top of the screen, so it falls down and sideways);
+        // translationZ is kept only for z-order and the halo below is drawn evenly instead
+        card.setOutlineSpotShadowColor(Color.TRANSPARENT);
+        card.setOutlineAmbientShadowColor(Color.TRANSPARENT);
+        final CardGlow halo = new CardGlow(card, brand);
+        cell.setBackground(halo);
         final TextView label = Ui.text(this, name, 15, Ui.TEXT_DIM, true);
         label.setGravity(Gravity.CENTER);
         label.setSingleLine(true);
@@ -318,6 +325,7 @@ public class HomeActivity extends Activity {
                         .translationZ((f || moving) && brand != 0 ? Ui.dp(HomeActivity.this, 14) : 0)
                         .setDuration(170).setInterpolator(new DecelerateInterpolator()).start();
                 Ui.setFocusRing(HomeActivity.this, v, f || moving, brand == 0 ? Ui.TEXT : brand);
+                halo.animateTo(f || moving ? 1f : 0f);
                 label.setTextColor(f ? Ui.TEXT : Ui.TEXT_DIM);
                 label.animate().translationY(f ? Ui.dp(HomeActivity.this, 6) : 0).setDuration(170).start();
                 if (f) {
@@ -680,7 +688,7 @@ public class HomeActivity extends Activity {
 
     @Override public void onBackPressed() {
         if (movingCell != null) { exitMove(); return; }
-        if (panel.isOpen()) panel.close();
+        if (panel.isOpen() && !panel.back()) panel.close();
         // home screen: nothing to go back to
     }
 
@@ -737,5 +745,55 @@ public class HomeActivity extends Activity {
             p.setShader(new RadialGradient(cx, cy, rad, new int[]{base, base & 0x00FFFFFF}, null, Shader.TileMode.CLAMP));
             canvas.drawCircle(cx, cy, rad, p);
         }
+    }
+
+    /** Even brand-coloured halo drawn behind a card (as its cell's background), following the card's scale. */
+    static final class CardGlow extends android.graphics.drawable.Drawable {
+        private final View card;
+        private final int color;
+        private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
+        private Bitmap bmp;
+        private int margin;
+        private float level;
+        private android.animation.ValueAnimator anim;
+
+        CardGlow(View card, int brand) {
+            this.card = card;
+            this.color = brand == 0 ? 0 : (brand & 0x00FFFFFF) | 0xA6000000;
+        }
+
+        void animateTo(float target) {
+            if (color == 0) return;
+            if (anim != null) anim.cancel();
+            anim = android.animation.ValueAnimator.ofFloat(level, target);
+            anim.setDuration(200);
+            anim.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() {
+                @Override public void onAnimationUpdate(android.animation.ValueAnimator a) {
+                    level = (float) a.getAnimatedValue();
+                    invalidateSelf();
+                }
+            });
+            anim.start();
+        }
+
+        @Override public void draw(Canvas c) {
+            if (level <= 0.01f || card.getWidth() == 0) return;
+            if (bmp == null) {
+                margin = Ui.dp(card.getContext(), 22);
+                bmp = Ui.glowBitmap(card.getContext(), card.getWidth(), card.getHeight(), Ui.dp(card.getContext(), 14), margin, color);
+            }
+            float s = card.getScaleX();
+            float cx = card.getLeft() + card.getWidth() / 2f, cy = card.getTop() + card.getHeight() / 2f;
+            c.save();
+            c.scale(s, s, cx, cy);
+            paint.setAlpha(Math.round(255 * level));
+            c.drawBitmap(bmp, card.getLeft() - margin, card.getTop() - margin, paint);
+            c.restore();
+            if (anim == null || !anim.isRunning()) return;
+        }
+
+        @Override public void setAlpha(int a) {}
+        @Override public void setColorFilter(android.graphics.ColorFilter f) {}
+        @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
     }
 }

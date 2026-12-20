@@ -7,7 +7,8 @@ import android.view.View;
 /** Small line icons drawn with Canvas so they stay crisp and need no assets. */
 public class IconView extends View {
     static final int SUN = 0, SPEAKER = 1, EYE = 2, MOON = 3, WIFI = 4, BT = 5, LABELS = 6, GRID = 7,
-            GEAR = 8, TIMER = 9, POWER = 10, HELP = 11, PLUS = 12, BATTERY = 13, HEADPHONES = 14;
+            GEAR = 8, TIMER = 9, POWER = 10, HELP = 11, PLUS = 12, BATTERY = 13, HEADPHONES = 14,
+            CHECK = 15, BACK = 16, OPEN = 17, MINUS = 18, INFO = 19;
 
     private final int type;
     private int color = Ui.TEXT;
@@ -134,6 +135,30 @@ public class IconView extends View {
             case PLUS:
                 c.drawLine(cx - 8 * u, cy, cx + 8 * u, cy, p);
                 c.drawLine(cx, cy - 8 * u, cx, cy + 8 * u, p);
+                break;
+            case CHECK:
+                path.reset();
+                path.moveTo(cx - 7 * u, cy + 0.5f * u); path.lineTo(cx - 2 * u, cy + 5.5f * u); path.lineTo(cx + 8 * u, cy - 5 * u);
+                c.drawPath(path, p);
+                break;
+            case BACK:
+                path.reset();
+                path.moveTo(cx + 3 * u, cy - 7 * u); path.lineTo(cx - 4 * u, cy); path.lineTo(cx + 3 * u, cy + 7 * u);
+                c.drawPath(path, p);
+                break;
+            case OPEN:
+                path.reset();
+                path.moveTo(cx - 5 * u, cy - 8 * u); path.lineTo(cx + 8 * u, cy); path.lineTo(cx - 5 * u, cy + 8 * u); path.close();
+                c.drawPath(path, p);
+                break;
+            case MINUS:
+                c.drawCircle(cx, cy, 9.5f * u, p);
+                c.drawLine(cx - 5 * u, cy, cx + 5 * u, cy, p);
+                break;
+            case INFO:
+                c.drawCircle(cx, cy, 9.5f * u, p);
+                c.drawLine(cx, cy - 1 * u, cx, cy + 5 * u, p);
+                c.drawPoint(cx, cy - 5 * u, p);
                 break;
             case BATTERY:
                 r.set(cx - 9 * u, cy - 5 * u, cx + 7 * u, cy + 5 * u);

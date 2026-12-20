@@ -1,11 +1,13 @@
 package com.arhome.launcher;
 
-import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.*;
 import android.graphics.drawable.GradientDrawable;
+import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
+import android.view.ViewGroup;
+import java.util.List;
 import android.provider.Settings;
 import android.view.Gravity;
 import android.view.KeyEvent;
@@ -34,6 +36,9 @@ public class QuickPanel extends FrameLayout {
         super.onDetachedFromWindow();
     }
     private final LinearLayout list;
+    private final ScrollView sv;
+    private boolean inPage;
+    private int returnFocus = -1;
     private final int width;
     private boolean open;
     private View firstRow;
@@ -43,22 +48,41 @@ public class QuickPanel extends FrameLayout {
         host = a;
         width = Ui.dp(a, 400);
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(Ui.PANEL);
+        bg.setColor(0xFF141419); // opaque: cards must not show through
         float r = Ui.dp(a, 24);
-        bg.setCornerRadii(new float[]{r, r, 0, 0, 0, 0, r, r});
+        bg.setCornerRadius(r);
+        bg.setStroke(Ui.dp(a, 1), 0x14FFFFFF);
         setBackground(bg);
         setElevation(Ui.dp(a, 24));
-        ScrollView sv = new ScrollView(a);
+        setClipToOutline(true);
+        sv = new ScrollView(a) {
+            // keep a margin around the focused row, so the last row isn't stuck to the edge
+            // (and one more DOWN press never scrolls a leftover strip into view)
+            @Override protected int computeScrollDeltaToGetChildRectOnScreen(android.graphics.Rect r) {
+                int m = Ui.dp(getContext(), 28);
+                android.graphics.Rect e = new android.graphics.Rect(r);
+                e.top = Math.max(0, e.top - m);
+                e.bottom = Math.min(getChildAt(0).getHeight(), e.bottom + m);
+                return super.computeScrollDeltaToGetChildRectOnScreen(e);
+            }
+        };
         sv.setVerticalScrollBarEnabled(false);
-        sv.setClipToPadding(false);
+        // ScrollView keeps the focused row this far from the edges, and fades rows passing under them
+        sv.setVerticalFadingEdgeEnabled(true);
+        sv.setFadingEdgeLength(Ui.dp(a, 40));
         list = new LinearLayout(a);
         list.setOrientation(LinearLayout.VERTICAL);
-        list.setPadding(Ui.dp(a, 22), Ui.dp(a, 30), Ui.dp(a, 22), Ui.dp(a, 30));
+        list.setPadding(Ui.dp(a, 14), Ui.dp(a, 8), Ui.dp(a, 14), Ui.dp(a, 16));
         sv.addView(list);
         addView(sv, new LayoutParams(-1, -1));
         setVisibility(GONE);
-        setTranslationX(width);
+        setTranslationX(hiddenX());
     }
+
+    /** Off-screen position: panel width plus its right margin and shadow. */
+    private float hiddenX() { return width + Ui.dp(getContext(), 80); }
+
+    static int margin(Context c) { return Ui.dp(c, 36); }
 
     int panelWidth() { return width; }
 
@@ -75,7 +99,8 @@ public class QuickPanel extends FrameLayout {
     void close() {
         if (!open) return;
         open = false;
-        animate().translationX(width).setDuration(180).withEndAction(new Runnable() {
+        inPage = false;
+        animate().translationX(hiddenX()).setDuration(180).withEndAction(new Runnable() {
             @Override public void run() { setVisibility(GONE); }
         }).start();
         host.onPanelClosed();
@@ -87,11 +112,8 @@ public class QuickPanel extends FrameLayout {
         firstRow = null;
         final Context c = getContext();
 
-        TextView title = Ui.text(c, c.getString(R.string.quick_settings), 22, Ui.TEXT, true);
-        list.addView(title);
-        TextView batt = Ui.text(c, host.batterySummary(), 14, Ui.TEXT_DIM, false);
-        batt.setPadding(0, Ui.dp(c, 4), 0, Ui.dp(c, 8));
-        list.addView(batt);
+        inPage = false;
+        sv.scrollTo(0, 0);
 
         // ---- glasses ----
         if (Glasses.present(c)) {
@@ -103,11 +125,6 @@ public class QuickPanel extends FrameLayout {
                     @Override public int get() { return Math.min(lv - 1, Glasses.get(c, Glasses.BRIGHTNESS, 0)); }
                     @Override public boolean set(int v) { return Glasses.set(c, Glasses.BRIGHTNESS, v); }
                 });
-                if (Glasses.get(c, Glasses.EYE_SUPPORTED, 0) == 1)
-                    toggle(IconView.EYE, c.getString(R.string.eye_protection), c.getString(R.string.eye_protection_sub),
-                            Glasses.get(c, Glasses.EYE, 0) == 1, new Toggle() {
-                                @Override public boolean flip(boolean v) { return Glasses.set(c, Glasses.EYE, v ? 1 : 0); }
-                            });
                 if (Glasses.get(c, Glasses.QUIET_SUPPORTED, 0) == 1)
                     toggle(IconView.MOON, c.getString(R.string.quiet_mode), c.getString(R.string.quiet_mode_sub),
                             Glasses.get(c, Glasses.QUIET, 0) == 1, new Toggle() {
@@ -116,14 +133,6 @@ public class QuickPanel extends FrameLayout {
             } else {
                 hint(c.getString(R.string.needs_grant));
             }
-            if (Glasses.model(c).contains("GT")) action(IconView.HELP, c.getString(R.string.glasses_buttons), c.getString(R.string.glasses_buttons_sub), new Runnable() {
-                @Override public void run() {
-                    new AlertDialog.Builder(c, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                            .setTitle(R.string.glasses_buttons)
-                            .setMessage(R.string.glasses_help)
-                            .setPositiveButton(R.string.ok, null).show();
-                }
-            });
         }
 
         // ---- sound (the real media volume: works for glasses, HDMI and Bluetooth alike) ----
@@ -135,7 +144,7 @@ public class QuickPanel extends FrameLayout {
         });
         View out = action(IconView.HEADPHONES, c.getString(R.string.audio_output), Audio.currentOutput(c), null);
         out.setOnClickListener(new OnClickListener() {
-            @Override public void onClick(View v) { Audio.showOutputs(c); }
+            @Override public void onClick(View v) { audioPage(); }
         });
 
         // ---- connection ----
@@ -165,11 +174,34 @@ public class QuickPanel extends FrameLayout {
                     sub[0].setText(timerText(c));
                 }
             });
+            // screen-off after inactivity (system setting; video apps keep the screen on while playing)
+            if (Settings.System.canWrite(c)) {
+                final View idle = action(IconView.MOON, c.getString(R.string.idle_off), idleText(c), null);
+                idle.setOnClickListener(new OnClickListener() {
+                    @Override public void onClick(View v) {
+                        int cur = Settings.System.getInt(c.getContentResolver(), Settings.System.SCREEN_OFF_TIMEOUT, 600000) / 60000;
+                        int next = IDLE_MIN[0];
+                        for (int i = 0; i < IDLE_MIN.length; i++) if (IDLE_MIN[i] == cur) { next = IDLE_MIN[(i + 1) % IDLE_MIN.length]; break; }
+                        Settings.System.putInt(c.getContentResolver(), Settings.System.SCREEN_OFF_TIMEOUT,
+                                next == 0 ? Integer.MAX_VALUE : next * 60000);
+                        ((TextView) idle.getTag()).setText(idleText(c));
+                    }
+                });
+            }
             action(IconView.POWER, c.getString(R.string.sleep_now), c.getString(R.string.sleep_now_sub), new Runnable() {
                 @Override public void run() { close(); SleepReceiver.sleepNow(c); }
             });
         }
         action(IconView.GEAR, c.getString(R.string.system_settings), null, settings(Settings.ACTION_SETTINGS));
+    }
+
+    /** Idle screen-off choices in minutes; 0 = never. */
+    private static final int[] IDLE_MIN = {5, 10, 15, 30, 60, 0};
+
+    private String idleText(Context c) {
+        int ms = Settings.System.getInt(c.getContentResolver(), Settings.System.SCREEN_OFF_TIMEOUT, 600000);
+        if (ms <= 0 || ms >= Integer.MAX_VALUE / 2) return c.getString(R.string.never);
+        return c.getString(R.string.idle_after, HomeActivity.duration(c, Math.max(1, ms / 60000)));
     }
 
     private String timerText(Context c) {
@@ -189,6 +221,67 @@ public class QuickPanel extends FrameLayout {
         };
     }
 
+    // ---------- sub-pages (shown inside the panel, BACK returns) ----------
+
+    private void openPage(String title) {
+        View f = list.getFocusedChild();
+        returnFocus = f == null ? -1 : list.indexOfChild(f);
+        list.removeAllViews();
+        firstRow = null;
+        sv.scrollTo(0, 0);
+        inPage = true;
+        action(IconView.BACK, title, null, new Runnable() {
+            @Override public void run() { back(); }
+        });
+        View hdr = list.getChildAt(0);
+        ((TextView) ((ViewGroup) ((ViewGroup) hdr).getChildAt(1)).getChildAt(0)).setTextSize(18);
+        View div = new View(getContext());
+        div.setBackgroundColor(0x14FFFFFF);
+        LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-1, Ui.dp(getContext(), 1));
+        dl.setMargins(Ui.dp(getContext(), 12), Ui.dp(getContext(), 6), Ui.dp(getContext(), 12), Ui.dp(getContext(), 6));
+        list.addView(div, dl);
+        firstRow = null;
+    }
+
+    /** @return true if a sub-page was closed (BACK consumed). */
+    boolean back() {
+        if (!inPage) return false;
+        final int idx = returnFocus;
+        build();
+        if (idx >= 0 && idx < list.getChildCount()) list.getChildAt(idx).requestFocus();
+        else if (firstRow != null) firstRow.requestFocus();
+        return true;
+    }
+
+    private void audioPage() {
+        final Context c = getContext();
+        openPage(c.getString(R.string.audio_output));
+        List<AudioDeviceInfo> outs = Audio.outputs(c);
+        for (int i = 0; i < outs.size(); i++) {
+            AudioDeviceInfo d = outs.get(i);
+            View check = null;
+            if (i == 0) {
+                IconView ck = new IconView(c, IconView.CHECK);
+                ck.setColor(Ui.ACCENT);
+                ck.setLayoutParams(new LinearLayout.LayoutParams(Ui.dp(c, 24), Ui.dp(c, 24)));
+                check = ck;
+            }
+            row(Audio.icon(d), Audio.name(c, d), c.getString(i == 0 ? R.string.out_active : R.string.out_available), check);
+        }
+        hint(c.getString(R.string.out_auto), Ui.TEXT_DIM);
+        section(c.getString(R.string.bluetooth));
+        action(IconView.PLUS, c.getString(R.string.pair_headphones), null, new Runnable() {
+            @Override public void run() { Audio.openAccessories(c, true); }
+        });
+        action(IconView.BT, c.getString(R.string.bt_devices), null, new Runnable() {
+            @Override public void run() { Audio.openAccessories(c, false); }
+        });
+        action(IconView.GEAR, c.getString(R.string.sound_settings), null, new Runnable() {
+            @Override public void run() { Audio.start(c, new Intent(Settings.ACTION_SOUND_SETTINGS), new Intent(Settings.ACTION_SETTINGS)); }
+        });
+        list.getChildAt(2).requestFocus();
+    }
+
     // ---------- row builders ----------
 
     private void section(String s) {
@@ -198,8 +291,10 @@ public class QuickPanel extends FrameLayout {
         list.addView(t);
     }
 
-    private void hint(String s) {
-        TextView t = Ui.text(getContext(), s, 13, 0xFFFFC145, false);
+    private void hint(String s) { hint(s, 0xFFFFC145); }
+
+    private void hint(String s, int color) {
+        TextView t = Ui.text(getContext(), s, 13, color, false);
         t.setPadding(Ui.dp(getContext(), 12), Ui.dp(getContext(), 4), Ui.dp(getContext(), 12), Ui.dp(getContext(), 8));
         list.addView(t);
     }
@@ -213,12 +308,12 @@ public class QuickPanel extends FrameLayout {
         row.setPadding(Ui.dp(c, 12), Ui.dp(c, 8), Ui.dp(c, 14), Ui.dp(c, 8));
         row.setFocusable(true);
         row.setClickable(true);
-        final IconView iv = new IconView(c, icon);
+        final IconView iv = new IconView(c, Math.max(0, icon));
         iv.setColor(Ui.TEXT_DIM);
-        row.addView(iv, new LinearLayout.LayoutParams(Ui.dp(c, 26), Ui.dp(c, 26)));
+        if (icon >= 0) row.addView(iv, new LinearLayout.LayoutParams(Ui.dp(c, 26), Ui.dp(c, 26)));
         LinearLayout texts = new LinearLayout(c);
         texts.setOrientation(LinearLayout.VERTICAL);
-        texts.setPadding(Ui.dp(c, 16), 0, Ui.dp(c, 8), 0);
+        texts.setPadding(Ui.dp(c, icon >= 0 ? 16 : 4), 0, Ui.dp(c, 8), 0);
         final TextView t = Ui.text(c, title, 16, Ui.TEXT, true);
         texts.addView(t);
         final TextView st = Ui.text(c, sub == null ? "" : sub, 12.5f, Ui.TEXT_DIM, false);
@@ -230,7 +325,7 @@ public class QuickPanel extends FrameLayout {
         row.setBackground(Ui.round(Color.TRANSPARENT, Ui.dp(c, 14)));
         row.setOnFocusChangeListener(new OnFocusChangeListener() {
             @Override public void onFocusChange(View v, boolean f) {
-                row.setBackground(Ui.round(f ? 0x26FFFFFF : Color.TRANSPARENT, Ui.dp(c, 14)));
+                row.setBackground(Ui.round(f ? Ui.ROW_FOCUS : Color.TRANSPARENT, Ui.dp(c, 14)));
                 iv.setColor(f ? Ui.TEXT : Ui.TEXT_DIM);
             }
         });

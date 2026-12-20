@@ -19,8 +19,6 @@
     <string name="glasses">Glasses</string>
     <string name="brightness">Brightness</string>
     <string name="volume">Volume</string>
-    <string name="eye_protection">Eye protection</string>
-    <string name="eye_protection_sub">Warmer colours, less blue light</string>
     <string name="quiet_mode">Quiet mode</string>
     <string name="quiet_mode_sub">Reduces sound leaking to people nearby</string>
     <string name="needs_grant">Grant permission over ADB to control the glasses (see README)</string>
@@ -49,13 +47,10 @@
     <string name="remaining">about %1$s left</string>
     <string name="hours_minutes">%1$d h %2$02d min</string>
     <string name="minutes">%1$d min</string>
-    <string name="glasses_buttons">Glasses buttons</string>
-    <string name="glasses_buttons_sub">3D, recentre, spatial and audio modes</string>
-    <string name="glasses_help">• Spatial button (short press): Steady → Pinned → Follow\n• Spatial button (hold): recentre the screen\n• Volume + Spatial: switch 2D / 3D\n• Hold Volume: audio mode (Standard, Whisper, Spatial)\n• Menu + Volume: on-glasses menu (display mode, zoom, screen size)\n\nTip: if the edges look soft, try 85%% zoom in the glasses menu.</string>
-    <string name="sleep_timer">Sleep timer</string>
-    <string name="sleep_in">Sleeps in %1$s</string>
-    <string name="sleep_now">Sleep now</string>
-    <string name="sleep_now_sub">Turns the screen off. The glasses never sleep on their own.</string>
+    <string name="sleep_timer">Turn-off timer</string>
+    <string name="sleep_in">Turns off in %1$s</string>
+    <string name="sleep_now">Turn off now</string>
+    <string name="sleep_now_sub">Turns off the screen and the glasses</string>
     <string name="needs_admin">Enable device admin over ADB (see README)</string>
     <string name="ok">OK</string>
     <string name="added">Added to Home</string>
@@ -75,4 +70,10 @@
     <string name="pair_headphones">Pair Bluetooth headphones</string>
     <string name="bt_devices">Bluetooth devices</string>
     <string name="sound_settings">Sound settings</string>
+    <string name="out_active">Playing here</string>
+    <string name="out_available">Connected</string>
+    <string name="out_auto">Android plays through the most recently connected output. Pair headphones to switch to them.</string>
+    <string name="idle_off">Turn off when idle</string>
+    <string name="idle_after">After %1$s without use</string>
+    <string name="never">Never</string>
 </resources>

@@ -39,7 +39,7 @@ public class PickerActivity extends GridActivity {
         for (Cell c : cellList) {
             int idx = selected.indexOf(c.pkg);
             c.badge.setVisibility(idx >= 0 ? View.VISIBLE : View.GONE);
-            c.badge.setText(String.valueOf(idx + 1));
+            if (idx >= 0) c.badge.setBackground(Ui.badge(this, String.valueOf(idx + 1)));
             c.card.setAlpha(idx >= 0 ? 1f : 0.5f);
         }
     }

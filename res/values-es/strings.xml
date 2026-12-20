@@ -18,8 +18,6 @@
     <string name="glasses">Gafas</string>
     <string name="brightness">Brillo</string>
     <string name="volume">Volumen</string>
-    <string name="eye_protection">Protección ocular</string>
-    <string name="eye_protection_sub">Colores más cálidos, menos luz azul</string>
     <string name="quiet_mode">Modo silencioso</string>
     <string name="quiet_mode_sub">Reduce el sonido que oyen los de al lado</string>
     <string name="needs_grant">Concede el permiso por ADB para controlar las gafas (ver README)</string>
@@ -48,13 +46,10 @@
     <string name="remaining">quedan unas %1$s</string>
     <string name="hours_minutes">%1$d h %2$02d min</string>
     <string name="minutes">%1$d min</string>
-    <string name="glasses_buttons">Botones de las gafas</string>
-    <string name="glasses_buttons_sub">3D, recentrar, modos espaciales y de audio</string>
-    <string name="glasses_help">• Botón Spatial (pulsación corta): Steady → Pinned → Follow\n• Botón Spatial (mantener): recentrar la pantalla\n• Volumen + Spatial: cambiar 2D / 3D\n• Mantener Volumen: modo de audio (Estándar, Susurro, Espacial)\n• Menú + Volumen: menú de las gafas (modo de imagen, zoom, tamaño)\n\nConsejo: si los bordes se ven borrosos, prueba el zoom al 85%% en el menú de las gafas.</string>
-    <string name="sleep_timer">Temporizador de reposo</string>
-    <string name="sleep_in">Reposo en %1$s</string>
-    <string name="sleep_now">Reposo ahora</string>
-    <string name="sleep_now_sub">Apaga la pantalla. Las gafas nunca se duermen solas.</string>
+    <string name="sleep_timer">Temporizador de apagado</string>
+    <string name="sleep_in">Se apaga en %1$s</string>
+    <string name="sleep_now">Apagar ahora</string>
+    <string name="sleep_now_sub">Apaga la pantalla y las gafas</string>
     <string name="needs_admin">Activa el administrador de dispositivo por ADB (ver README)</string>
     <string name="ok">Vale</string>
     <string name="added">Añadida al inicio</string>
@@ -74,4 +69,10 @@
     <string name="pair_headphones">Emparejar auriculares Bluetooth</string>
     <string name="bt_devices">Dispositivos Bluetooth</string>
     <string name="sound_settings">Ajustes de sonido</string>
+    <string name="out_active">Sonando aquí</string>
+    <string name="out_available">Conectado</string>
+    <string name="out_auto">Android usa la última salida conectada. Empareja unos auriculares para cambiar a ellos.</string>
+    <string name="idle_off">Apagar si no se usa</string>
+    <string name="idle_after">Tras %1$s sin usar</string>
+    <string name="never">Nunca</string>
 </resources>

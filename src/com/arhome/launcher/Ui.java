@@ -27,6 +27,8 @@ final class Ui {
     static final int TEXT = 0xFFE8E8EC;      // off-white: pure white blooms on birdbath optics
     static final int TEXT_DIM = 0xFF9CA0AD;
     static final int PANEL = 0xF0121218;
+    static final int ROW_FOCUS = 0x26FFFFFF;   // focused row in panels and menus
+    static final int ACCENT = 0xFF4ADE80;
 
     private static final Map<String, Integer> BRANDS = new HashMap<>();
     static {
@@ -148,6 +150,54 @@ final class Ui {
         }
         attachRing(card, r);
         return card;
+    }
+
+    /** Soft brand-coloured halo, even on all four sides (unlike an elevation shadow, which is lit from above). */
+    static Bitmap glowBitmap(Context c, int w, int h, float r, int margin, int color) {
+        Bitmap b = Bitmap.createBitmap(w + 2 * margin, h + 2 * margin, Bitmap.Config.ARGB_8888);
+        Canvas cv = new Canvas(b);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setColor(color);
+        p.setMaskFilter(new BlurMaskFilter(margin * 0.55f, BlurMaskFilter.Blur.NORMAL));
+        float in = margin * 0.25f;   // halo starts a little inside the card edge
+        cv.drawRoundRect(new RectF(margin + in, margin + in, margin + w - in, margin + h - in), r, r, p);
+        return b;
+    }
+
+    /** Round badge: off-white disc, dark outline (so it reads on white banners too) and a check or a number. */
+    static Drawable badge(final Context c, final String number) {
+        return new Drawable() {
+            final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+            @Override public void draw(Canvas cv) {
+                android.graphics.Rect b = getBounds();
+                float cx = b.exactCenterX(), cy = b.exactCenterY(), rad = Math.min(b.width(), b.height()) / 2f;
+                float u = rad / 12f;
+                p.setStyle(Paint.Style.FILL);
+                p.setColor(0xFF0B0B10);
+                cv.drawCircle(cx, cy, rad, p);
+                p.setColor(TEXT);
+                cv.drawCircle(cx, cy, rad - 2.2f * u, p);
+                p.setColor(0xFF0B0B10);
+                if (number == null) {
+                    p.setStyle(Paint.Style.STROKE);
+                    p.setStrokeWidth(2.4f * u);
+                    p.setStrokeCap(Paint.Cap.ROUND);
+                    p.setStrokeJoin(Paint.Join.ROUND);
+                    Path path = new Path();
+                    path.moveTo(cx - 5 * u, cy + 0.3f * u); path.lineTo(cx - 1.5f * u, cy + 4 * u); path.lineTo(cx + 5.5f * u, cy - 3.8f * u);
+                    cv.drawPath(path, p);
+                } else {
+                    p.setTextAlign(Paint.Align.CENTER);
+                    p.setTextSize(11 * u);
+                    p.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+                    Paint.FontMetrics fm = p.getFontMetrics();
+                    cv.drawText(number, cx, cy - (fm.ascent + fm.descent) / 2, p);
+                }
+            }
+            @Override public void setAlpha(int a) {}
+            @Override public void setColorFilter(ColorFilter f) {}
+            @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+        };
     }
 
     static void attachRing(View card, float r) {

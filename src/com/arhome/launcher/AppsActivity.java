@@ -36,13 +36,13 @@ public class AppsActivity extends GridActivity {
         for (Cell c : cellList) {
             boolean on = pins.contains(c.pkg);
             c.badge.setVisibility(on ? View.VISIBLE : View.GONE);
-            c.badge.setText("✓");
+            c.badge.setBackground(Ui.badge(this, null));
         }
     }
 
     private void launch(Cell c) {
-        Intent it = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER)
-                .setComponent(Ui.cn(c.ri)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        Intent it = Ui.launchIntent(this, c.pkg);
+        if (it == null) it = new Intent(Intent.ACTION_MAIN).setComponent(Ui.cn(c.ri)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         try { startActivity(it); } catch (Exception ignored) {}
     }
 
@@ -51,7 +51,7 @@ public class AppsActivity extends GridActivity {
     @Override void onCellLongClick(final Cell c) {
         final List<String> pins = Prefs.pins(this);
         final boolean onHome = pins.contains(c.pkg);
-        showMenu(c, new String[]{
+        showMenu(c, new int[]{IconView.OPEN, onHome ? IconView.MINUS : IconView.PLUS, IconView.INFO}, new String[]{
                 getString(R.string.open),
                 getString(onHome ? R.string.remove : R.string.add_to_home),
                 getString(R.string.app_info)

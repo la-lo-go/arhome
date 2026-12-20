@@ -1,8 +1,6 @@
 package com.arhome.launcher;
 
-import android.app.AlertDialog;
 import android.content.Context;
-import android.content.DialogInterface;
 import android.content.Intent;
 import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
@@ -67,26 +65,13 @@ final class Audio {
         return o.isEmpty() ? "—" : name(c, o.get(0));
     }
 
-    static void showOutputs(final Context c) {
-        List<AudioDeviceInfo> o = outputs(c);
-        final List<String> items = new ArrayList<>();
-        for (int i = 0; i < o.size(); i++) items.add((i == 0 ? "✓  " : "     ") + name(c, o.get(i)));
-        final int devs = items.size();
-        items.add("+  " + c.getString(R.string.pair_headphones));
-        items.add("     " + c.getString(R.string.bt_devices));
-        items.add("     " + c.getString(R.string.sound_settings));
-        new AlertDialog.Builder(c, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                .setTitle(R.string.audio_output)
-                .setItems(items.toArray(new String[0]), new DialogInterface.OnClickListener() {
-                    @Override public void onClick(DialogInterface d, int which) {
-                        if (which < devs) return; // Android picks the newest connected output by itself
-                        if (which == devs) openAccessories(c, true);
-                        else if (which == devs + 1) openAccessories(c, false);
-                        else start(c, new Intent(Settings.ACTION_SOUND_SETTINGS), new Intent(Settings.ACTION_SETTINGS));
-                    }
-                })
-                .setNegativeButton(R.string.cancel, null)
-                .show();
+    static int icon(AudioDeviceInfo d) {
+        switch (rank(d.getType())) {
+            case 5: return IconView.BT;
+            case 4: case 3: return IconView.HEADPHONES;
+            case 2: return IconView.HELP; // glasses / HDMI display
+            default: return IconView.SPEAKER;
+        }
     }
 
     /** Bluetooth screens differ per vendor: try the known ones in order. */

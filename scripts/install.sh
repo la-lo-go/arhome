@@ -11,6 +11,8 @@ $A shell settings put secure enabled_accessibility_services com.arhome.launcher/
 $A shell settings put secure accessibility_enabled 1
 # Optional: control RayNeo glasses (brightness, volume, eye protection) + self-repair of the Home service
 $A shell pm grant com.arhome.launcher android.permission.WRITE_SECURE_SETTINGS
-# Optional: "Sleep now" and the sleep timer
+# Optional: "Turn off when idle" (system screen-off timeout)
+$A shell appops set com.arhome.launcher WRITE_SETTINGS allow || true
+# Optional: "Turn off now" and the turn-off timer
 $A shell dpm set-active-admin com.arhome.launcher/.AdminReceiver || true
 $A shell am start -n com.arhome.launcher/.HomeActivity

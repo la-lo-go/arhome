@@ -5,6 +5,7 @@ import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.view.Gravity;
@@ -105,14 +106,13 @@ abstract class GridActivity extends Activity {
             FrameLayout wrap = new FrameLayout(this);
             wrap.setClipChildren(false);
             wrap.addView(c.card, new FrameLayout.LayoutParams(w, h));
-            c.badge = Ui.text(this, "", 14, 0xFF0B0B10, true);
-            c.badge.setGravity(Gravity.CENTER);
-            c.badge.setBackground(Ui.round(Ui.TEXT, Ui.dp(this, 14)));
+            c.badge = new TextView(this);   // drawn by Ui.badge(): check mark or number
             c.badge.setVisibility(View.GONE);
             c.badge.setElevation(Ui.dp(this, 30));
-            FrameLayout.LayoutParams bl = new FrameLayout.LayoutParams(Ui.dp(this, 28), Ui.dp(this, 28), Gravity.TOP | Gravity.END);
-            bl.topMargin = -Ui.dp(this, 8);
-            bl.rightMargin = -Ui.dp(this, 8);
+            // sits inside the card corner so it scales with the card instead of floating off it
+            FrameLayout.LayoutParams bl = new FrameLayout.LayoutParams(Ui.dp(this, 26), Ui.dp(this, 26), Gravity.TOP | Gravity.END);
+            bl.topMargin = Ui.dp(this, 8);
+            bl.rightMargin = Ui.dp(this, 8);
             wrap.addView(c.badge, bl);
             cellView.addView(wrap, new LinearLayout.LayoutParams(w, h));
             c.label = Ui.text(this, ri.loadLabel(pm), 13, Ui.TEXT_DIM, true);
@@ -156,36 +156,47 @@ abstract class GridActivity extends Activity {
         if (!cellList.isEmpty()) cellList.get(0).card.requestFocus();
     }
 
-    /** Floating menu anchored under a card. */
-    void showMenu(Cell c, String[] labels, final Runnable[] actions) {
+    /** Floating menu anchored under a card, styled like the quick-settings panel. */
+    void showMenu(Cell c, int[] icons, String[] labels, final Runnable[] actions) {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8));
-        box.setBackground(Ui.round(0xFF1A1A22, Ui.dp(this, 16)));
-        final android.widget.PopupWindow pw = new android.widget.PopupWindow(box, Math.max(c.card.getWidth(), Ui.dp(this, 230)), -2, true);
+        int pad = Ui.dp(this, 8);
+        box.setPadding(pad, pad, pad, pad);
+        GradientDrawable bg = Ui.round(0xFF17171E, Ui.dp(this, 18));
+        bg.setStroke(Ui.dp(this, 1), 0x1FFFFFFF);
+        box.setBackground(bg);
+        final android.widget.PopupWindow pw = new android.widget.PopupWindow(box, Math.max(c.card.getWidth(), Ui.dp(this, 250)), -2, true);
         pw.setElevation(Ui.dp(this, 24));
         pw.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
         View first = null;
         for (int i = 0; i < labels.length; i++) {
             final int k = i;
-            final TextView t = Ui.text(this, labels[i], 15, Ui.TEXT, true);
-            t.setPadding(Ui.dp(this, 16), Ui.dp(this, 11), Ui.dp(this, 16), Ui.dp(this, 11));
-            t.setFocusable(true);
-            t.setClickable(true);
-            t.setBackground(Ui.round(Color.TRANSPARENT, Ui.dp(this, 10)));
-            t.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+            final LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(Ui.dp(this, 12), Ui.dp(this, 10), Ui.dp(this, 16), Ui.dp(this, 10));
+            row.setFocusable(true);
+            row.setClickable(true);
+            final IconView iv = new IconView(this, icons[i]);
+            iv.setColor(Ui.TEXT_DIM);
+            row.addView(iv, new LinearLayout.LayoutParams(Ui.dp(this, 22), Ui.dp(this, 22)));
+            TextView t = Ui.text(this, labels[i], 15, Ui.TEXT, true);
+            t.setPadding(Ui.dp(this, 14), 0, 0, 0);
+            row.addView(t);
+            row.setBackground(Ui.round(Color.TRANSPARENT, Ui.dp(this, 12)));
+            row.setOnFocusChangeListener(new View.OnFocusChangeListener() {
                 @Override public void onFocusChange(View v, boolean f) {
-                    t.setBackground(Ui.round(f ? 0xE6E8E8EC : Color.TRANSPARENT, Ui.dp(GridActivity.this, 10)));
-                    t.setTextColor(f ? 0xFF0B0B10 : Ui.TEXT);
+                    row.setBackground(Ui.round(f ? Ui.ROW_FOCUS : Color.TRANSPARENT, Ui.dp(GridActivity.this, 12)));
+                    iv.setColor(f ? Ui.TEXT : Ui.TEXT_DIM);
                 }
             });
-            t.setOnClickListener(new View.OnClickListener() {
+            row.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) { pw.dismiss(); actions[k].run(); }
             });
-            box.addView(t, new LinearLayout.LayoutParams(-1, -2));
-            if (first == null) first = t;
+            box.addView(row, new LinearLayout.LayoutParams(-1, -2));
+            if (first == null) first = row;
         }
-        pw.showAsDropDown(c.card, 0, Ui.dp(this, 10));
+        pw.showAsDropDown(c.card, 0, Ui.dp(this, 12));
         if (first != null) first.requestFocus();
     }
 
