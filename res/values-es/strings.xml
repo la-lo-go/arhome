@@ -50,7 +50,7 @@
     <string name="move_hint">◀ ▶ para mover  ·  OK para terminar</string>
     <string name="done">Listo</string>
     <string name="app_info">Información de la app</string>
-    <string name="hold_hint">Mantén pulsado OK en una app para ver más opciones</string>
+    <string name="hold_hint">Mantén OK para más opciones</string>
     <string name="remove_short">Quitar</string>
     <string name="sound">Sonido</string>
     <string name="audio_output">Salida de audio</string>

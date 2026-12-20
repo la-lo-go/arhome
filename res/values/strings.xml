@@ -51,7 +51,7 @@
     <string name="move_hint">◀ ▶ to move  ·  OK to finish</string>
     <string name="done">Done</string>
     <string name="app_info">App info</string>
-    <string name="hold_hint">Hold OK on an app for more options</string>
+    <string name="hold_hint">Hold OK for more options</string>
     <string name="remove_short">Remove</string>
     <string name="sound">Sound</string>
     <string name="audio_output">Audio output</string>
