@@ -174,15 +174,32 @@ final class Backdrop extends FrameLayout {
         final String key = keyOf(which);
         if (key != null && key.equals(shownKey)) {
             // same picture already in front: nothing to decode, nothing to flash
+            if (Prefs.accent(c) == Ui.ACCENT_BG && !key.equals(Prefs.prefs(c).getString("bg_dominant_key", ""))) {
+                Wallpapers.IO.execute(new Runnable() {
+                    @Override public void run() {
+                        Bitmap b = Wallpapers.load(c, which, w / 4, h / 4);
+                        final int dom = b == null ? 0 : Thumbs.accentOf(b);
+                        post(new Runnable() {
+                            @Override public void run() {
+                                if (mode != which) return;
+                                Prefs.setBgDominant(c, dom);
+                                Prefs.prefs(c).edit().putString("bg_dominant_key", key).apply();
+                                refreshAccent();
+                            }
+                        });
+                    }
+                });
+            }
         } else if (key != null) {
             Wallpapers.IO.execute(new Runnable() {
                 @Override public void run() {
                     final Bitmap b = Wallpapers.load(c, which, w, h);
-                    final int dom = b == null ? 0 : Thumbs.dominant(b);
+                    final int dom = b == null ? 0 : Thumbs.accentOf(b);
                     post(new Runnable() {
                         @Override public void run() {
                             if (seq != loadSeq || mode != which || b == null) return;
-                            Prefs.setBgDominant(c, dom == Ui.TEXT ? 0 : dom);
+                            Prefs.setBgDominant(c, dom);
+                            Prefs.prefs(c).edit().putString("bg_dominant_key", key).apply();
                             refreshAccent();
                             show(b, key);
                         }

@@ -63,6 +63,41 @@ final class Thumbs {
         return android.graphics.Color.HSVToColor(hsv);
     }
 
+    /**
+     * Accent for "from background", like Material You: the hue that covers most of the picture (by area,
+     * muted tones included), brightened to read on the dark UI. 0 only when the picture has no colour.
+     */
+    static int accentOf(Bitmap b) {
+        Bitmap sm = Bitmap.createScaledBitmap(b, 48, 27, true);
+        float[] w = new float[24], sx = new float[24], sy = new float[24], ss = new float[24];
+        float[] hsv = new float[3];
+        float total = 0;
+        for (int y = 0; y < sm.getHeight(); y++) for (int x = 0; x < sm.getWidth(); x++) {
+            android.graphics.Color.colorToHSV(sm.getPixel(x, y), hsv);
+            if (hsv[1] < 0.08f || hsv[2] < 0.12f) continue;
+            float wt = 1f;   // area decides: the main colour, not the most striking one
+            int bin = (int) (hsv[0] / 15f) % 24;
+            double a = Math.toRadians(hsv[0]);
+            w[bin] += wt; sx[bin] += wt * (float) Math.cos(a); sy[bin] += wt * (float) Math.sin(a); ss[bin] += wt * hsv[1];
+            total += wt;
+        }
+        if (sm != b) sm.recycle();
+        if (total < 20) return 0;
+        // neighbouring bins together, so a hue split across a bin edge still wins
+        int best = 0; float bestW = -1;
+        for (int i = 0; i < 24; i++) {
+            float v = w[i] + 0.5f * (w[(i + 23) % 24] + w[(i + 1) % 24]);
+            if (v > bestW) { bestW = v; best = i; }
+        }
+        float cx = 0, cy = 0, sat = 0, n = 0;
+        for (int k = -1; k <= 1; k++) { int i = (best + k + 24) % 24; cx += sx[i]; cy += sy[i]; sat += ss[i]; n += w[i]; }
+        float hue = (float) Math.toDegrees(Math.atan2(cy, cx));
+        if (hue < 0) hue += 360;
+        // keep the picture's own character (muted stays muted) but readable on dark UI
+        float s2 = Math.min(0.6f, Math.max(0.28f, (sat / Math.max(1f, n)) * 1.3f));
+        return android.graphics.Color.HSVToColor(new float[]{hue, s2, 0.9f});
+    }
+
     /** Loads {@code uri} into {@code iv}, downsampled to about {@code widthPx}. */
     static void load(final Context c, final String uri, final ImageView iv, final int widthPx) {
         load(c, uri, iv, widthPx, null);
