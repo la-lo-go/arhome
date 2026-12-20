@@ -757,6 +757,11 @@ public class HomeActivity extends Activity {
             demoBattUntil = System.currentTimeMillis() + 15000;
             refreshStatus();
         }
+        if (i.hasExtra("ring_style")) {          // dev/demo: try the focus border styles
+            Prefs.setRingStyle(this, i.getIntExtra("ring_style", 0));
+            Ui.refreshAccent(this);
+            builtSignature = null;
+        }
         if (i.hasExtra("demo_audio")) {                           // testing: --ei demo_audio 0|1|2
             demoAudio = i.getIntExtra("demo_audio", 0);
             demoAudioUntil = System.currentTimeMillis() + 15000;
@@ -837,7 +842,7 @@ public class HomeActivity extends Activity {
 
     @Override protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
-        boolean scripted = i.hasExtra("set_pins") || i.hasExtra("show_labels") || i.hasExtra("demo_charging") || i.hasExtra("open_panel");
+        boolean scripted = i.hasExtra("set_pins") || i.hasExtra("show_labels") || i.hasExtra("demo_charging") || i.hasExtra("open_panel") || i.hasExtra("ring_style");
         handleIntent(i);
         if (scripted) { buildCards(true); refreshStatus(); return; }
         // Home pressed while already home: close panel and go back to the first card

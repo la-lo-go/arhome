@@ -23,22 +23,68 @@ final class Thumbs {
         @Override protected int sizeOf(String k, Bitmap b) { return b.getByteCount(); }
     };
 
+    /** Ring colour picked from each artwork (see {@link #dominant}). */
+    private static final java.util.Map<String, Integer> colors = new java.util.concurrent.ConcurrentHashMap<>();
+
     private Thumbs() {}
+
+    /** Colour for the focus ring of this artwork, or 0 if not known (yet). */
+    static int color(String uri) {
+        Integer c = uri == null ? null : colors.get(uri);
+        return c == null ? 0 : c;
+    }
+
+    /**
+     * The artwork's most vivid colour: hue histogram weighted by saturation × brightness, then the
+     * average of the winning hue, lightened so it reads as a ring on the dark background.
+     * Grey/black/white artwork gives white.
+     */
+    static int dominant(Bitmap b) {
+        Bitmap sm = Bitmap.createScaledBitmap(b, 32, 32, true);
+        float[] w = new float[12], r = new float[12], g = new float[12], bl = new float[12];
+        float[] hsv = new float[3];
+        for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++) {
+            int p = sm.getPixel(x, y);
+            android.graphics.Color.colorToHSV(p, hsv);
+            float wt = hsv[1] * hsv[2];
+            if (hsv[1] < 0.25f || hsv[2] < 0.25f) continue;
+            int bin = (int) (hsv[0] / 30f) % 12;
+            w[bin] += wt;
+            r[bin] += wt * ((p >> 16) & 255); g[bin] += wt * ((p >> 8) & 255); bl[bin] += wt * (p & 255);
+        }
+        if (sm != b) sm.recycle();
+        int best = 0;
+        for (int i = 1; i < 12; i++) if (w[i] > w[best]) best = i;
+        if (w[best] < 32 * 32 * 0.04f) return Ui.TEXT;              // mostly grey: keep white
+        int col = 0xFF000000 | (Math.round(r[best] / w[best]) << 16) | (Math.round(g[best] / w[best]) << 8) | Math.round(bl[best] / w[best]);
+        android.graphics.Color.colorToHSV(col, hsv);
+        hsv[1] = Math.min(Math.max(hsv[1], 0.45f), 0.75f);
+        hsv[2] = Math.max(hsv[2], 0.95f);
+        return android.graphics.Color.HSVToColor(hsv);
+    }
 
     /** Loads {@code uri} into {@code iv}, downsampled to about {@code widthPx}. */
     static void load(final Context c, final String uri, final ImageView iv, final int widthPx) {
+        load(c, uri, iv, widthPx, null);
+    }
+
+    /** {@code done} runs on the main thread once the image (and its colour) is set. */
+    static void load(final Context c, final String uri, final ImageView iv, final int widthPx, final Runnable done) {
         iv.setTag(R.id.key, uri);
         Bitmap hit = cache.get(uri);
-        if (hit != null) { iv.setImageBitmap(hit); return; }
+        if (hit != null) { iv.setImageBitmap(hit); if (done != null) done.run(); return; }
         final Context app = c.getApplicationContext();
         io.execute(new Runnable() {
             @Override public void run() {
                 final Bitmap b = decode(app, uri, widthPx);
                 if (b == null) return;
                 cache.put(uri, b);
+                if (!colors.containsKey(uri)) colors.put(uri, dominant(b));
                 main.post(new Runnable() {
                     @Override public void run() {
-                        if (uri.equals(iv.getTag(R.id.key))) iv.setImageBitmap(b);
+                        if (!uri.equals(iv.getTag(R.id.key))) return;
+                        iv.setImageBitmap(b);
+                        if (done != null) done.run();
                     }
                 });
             }

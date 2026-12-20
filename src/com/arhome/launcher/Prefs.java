@@ -83,4 +83,8 @@ final class Prefs {
         for (String k : keys) { if (b.length() > 0) b.append(','); b.append(k); }
         sp(c).edit().putString("tile_order", b.toString()).apply();
     }
+
+    static int ringStyle(Context c) { return sp(c).getInt("ring_style", 0); }
+
+    static void setRingStyle(Context c, int v) { sp(c).edit().putInt("ring_style", v).apply(); }
 }

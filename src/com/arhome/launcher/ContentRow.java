@@ -105,6 +105,8 @@ class ContentRow extends LinearLayout {
         card.setContentDescription(e.title);
         card.setBackground(Ui.round(0x1FFFFFFF, Ui.dp(c, 12)));
         card.setClipToOutline(true);
+        final FocusRing ring = new FocusRing(c, Ui.dp(c, 12));
+        card.setForeground(ring);
         // title on the placeholder until (or if) the artwork arrives
         TextView ph = Ui.text(c, e.title, 13, Ui.TEXT_DIM, true);
         ph.setGravity(Gravity.CENTER);
@@ -116,7 +118,9 @@ class ContentRow extends LinearLayout {
             ImageView iv = new ImageView(c);
             iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
             card.addView(iv, new FrameLayout.LayoutParams(-1, -1));
-            Thumbs.load(c, e.image, iv, w);
+            Thumbs.load(c, e.image, iv, w, new Runnable() {
+                @Override public void run() { if (card.isFocused()) ring.set(true, ringColor(e)); }
+            });
         }
         if (e.positionMs > 0 && e.durationMs > 0) {
             Progress p = new Progress(c, Math.min(1f, e.positionMs / (float) e.durationMs));
@@ -139,16 +143,7 @@ class ContentRow extends LinearLayout {
 
         card.setOnFocusChangeListener(new OnFocusChangeListener() {
             @Override public void onFocusChange(View v, boolean f) {
-                if (f) {
-                    android.graphics.drawable.GradientDrawable ring = new android.graphics.drawable.GradientDrawable();
-                    // the stroke is drawn inset by half its width: shrink the radius by the same amount so
-                    // the ring follows the clipped corner exactly (otherwise artwork peeks out at the corners)
-                    ring.setCornerRadius(Ui.dp(c, 12) - Ui.dp(c, 3) / 2f);
-                    ring.setStroke(Ui.dp(c, 3), Ui.TEXT);
-                    card.setForeground(ring);
-                } else {
-                    card.setForeground(null);
-                }
+                ring.set(f, ringColor(e));
                 card.animate().scaleX(f ? 1.06f : 1f).scaleY(f ? 1.06f : 1f).setDuration(150)
                         .setInterpolator(new DecelerateInterpolator()).start();
                 t.setTextColor(f ? Ui.TEXT : Ui.TEXT_DIM);
@@ -170,6 +165,12 @@ class ContentRow extends LinearLayout {
             }
         });
         return cell;
+    }
+
+    /** The artwork's own colour once it has loaded; white until then (or for grey artwork). */
+    private static int ringColor(TvContent.Entry e) {
+        int col = Thumbs.color(e.image);
+        return col != 0 ? col : Ui.TEXT;
     }
 
     /** Thin progress line along the bottom of the artwork. */

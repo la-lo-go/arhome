@@ -36,6 +36,7 @@ final class Ui {
     static final int DEFAULT_ACCENT = 1;
 
     static void refreshAccent(Context c) {
+        ringStyle = Prefs.ringStyle(c);
         int i = Prefs.accent(c);
         if (i <= 0 || i >= ACCENTS.length) i = DEFAULT_ACCENT;
         ACCENT = ACCENTS[i];
@@ -223,12 +224,11 @@ final class Ui {
         };
     }
 
+    /** Focus border style (see {@link FocusRing}); loaded from Prefs. */
+    static int ringStyle = 0;
+
     static void attachRing(View card, float r) {
-        GradientDrawable ring = new GradientDrawable();
-        // GradientDrawable insets the stroke by half its width; shrink the radius so the stroke's
-        // outer edge matches the card's clip exactly (otherwise dark notches show in the corners)
-        ring.setCornerRadius(r - dp(card.getContext(), 3) / 2f);
-        ring.setColor(Color.TRANSPARENT);
+        FocusRing ring = new FocusRing(card.getContext(), r);
         card.setForeground(ring);
         card.setFocusable(true);
         card.setClickable(true);
@@ -237,9 +237,7 @@ final class Ui {
 
     static void setFocusRing(Context c, View card, boolean on, int color) {
         Object t = card.getTag();
-        if (t instanceof GradientDrawable) {
-            ((GradientDrawable) t).setStroke(on ? dp(c, 3) : 0, on ? color : Color.TRANSPARENT);
-        }
+        if (t instanceof FocusRing) ((FocusRing) t).set(on, color);
     }
 
     static int darken(int color, float f) {
