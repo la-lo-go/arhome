@@ -1,42 +1,60 @@
 # AR Home
 
-A small, ad-free launcher for Google TV, made for AR glasses. Built on a RayNeo Pocket TV Pro with RayNeo GT MAX glasses, but it should work on any Google TV / Android TV box.
+A small, ad-free launcher for Google TV, optimized for AR glasses. Works on any Google TV / Android TV device.
 
 ![Home](docs/home.png)
 
-## What it does
+## Features
 
-- One row with the apps you pick. Nothing else.
-- Black background, which is transparent on the glasses.
-- Clock, Wi-Fi and the real battery of the pack, with a charging indicator.
-- Quick settings panel: brightness, volume, Wi-Fi, audio output, Bluetooth, sleep timer, auto turn-off, screensaver. Tiles can be reordered.
-- Now playing controls when something is playing.
-- Continue watching: hold OK on an app and press up to see what it publishes to Android TV (Jellyfin, VLC, YouTube…).
-- Low battery warning at 15 % and 5 %.
-- English and Spanish.
+- Your favorite apps on one row.
+- Clock, Wi-Fi and battery with charging status (only on devices with a battery, like the RayNeo Pocket TV pack).
+- Quick settings: brightness of RayNeo glasses, volume, Wi-Fi, audio output, Bluetooth, sleep timer, auto turn-off and screensaver.
+- Now playing controls.
+- Low battery warning.
 
-![Continue watching](docs/cw.png)
 ![Quick settings](docs/panel.png)
 
 ## Install
 
-Needs `adb`, JDK 17 and Android SDK build-tools 34.
+Download `arhome.apk` from [Releases](../../releases).
+
+### With adb (recommended)
+
+Enable network debugging on the device, then:
 
 ```bash
-./build.sh
-./scripts/install.sh <device-ip>:5555
-./scripts/debloat.sh <device-ip>:5555    # optional
+./scripts/install.sh <device-ip>:5555 arhome.apk
+```
+
+This installs the app, makes the Home button open AR Home and grants the optional permissions. Nothing else to do.
+
+### Without a computer
+
+1. Install the APK with a file manager.
+2. Open AR Home once.
+3. Go to **Settings → System → Accessibility → AR Home** and turn it on.
+
+Step 3 is what makes the Home button open AR Home. Google TV ignores the "default home app" setting, so AR Home uses an accessibility service that only listens for the Home key; it doesn't read the screen. You only do this once: it stays on after updates.
+
+If the option is greyed out, Android blocked it for sideloaded apps. Use adb instead.
+
+Glasses brightness, auto turn-off and Turn off now need the extra permissions that the adb script grants.
+
+### Remove ads (optional)
+
+```bash
+./scripts/debloat.sh <device-ip>:5555    # suspends ad and background apps
 ./scripts/restore.sh <device-ip>:5555    # undo
 ```
 
-## Notes
+## Build
 
-- Google TV ignores the default home app setting, so AR Home uses a small accessibility service that only listens for the Home key. It doesn't read the screen.
-- `debloat.sh` suspends apps with `pm suspend` instead of disabling them. `restore.sh` reverts it.
-- Plex isn't in Continue watching: the current app only publishes through Google's Engage SDK, which third-party launchers can't read.
+Needs JDK 17 and Android SDK build-tools 34.
 
-## Español
+```bash
+./build.sh    # -> build/arhome.apk
+```
 
-Launcher sencillo y sin anuncios para Google TV, pensado para gafas AR. Probado en el RayNeo Pocket TV Pro con las RayNeo GT MAX.
+## License
 
-Muestra solo las apps que elijas, la hora, el Wi-Fi y la batería del pack. Tiene un panel de ajustes rápidos y, manteniendo OK sobre una app y pulsando arriba, lo que tienes a medias. Se instala con los mismos comandos de arriba.
+MIT

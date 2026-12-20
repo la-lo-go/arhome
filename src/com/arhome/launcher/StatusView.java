@@ -59,7 +59,9 @@ public class StatusView extends View {
 
     private float contentWidth() {
         float extra = audio != 0 ? AUDIO + GAP : 0;
-        return (PAD + BATT + GAP_TXT + GAP + WIFI + GAP + extra + GEAR + PAD) * d + tp.measureText(battText());
+        // no battery (a TV box): leave it out entirely
+        float batt = battery < 0 ? 0 : (BATT + GAP_TXT + GAP) * d + tp.measureText(battText());
+        return (PAD + WIFI + GAP + extra + GEAR + PAD) * d + batt;
     }
 
     @Override protected void onMeasure(int w, int h) {
@@ -85,13 +87,15 @@ public class StatusView extends View {
         float cy = H / 2;
         // right-align the content so a changing width never leaves uneven gaps
         float x = W - contentWidth() + PAD * d;
-        drawBattery(c, x, cy, fg);
-        x += (BATT + GAP_TXT) * d;
-        Paint.FontMetrics fm = tp.getFontMetrics();
-        tp.setColor(battColor(fg));
-        String bt = battText();
-        c.drawText(bt, x, cy - (fm.ascent + fm.descent) / 2, tp);
-        x += tp.measureText(bt) + GAP * d;
+        if (battery >= 0) {
+            drawBattery(c, x, cy, fg);
+            x += (BATT + GAP_TXT) * d;
+            Paint.FontMetrics fm = tp.getFontMetrics();
+            tp.setColor(battColor(fg));
+            String bt = battText();
+            c.drawText(bt, x, cy - (fm.ascent + fm.descent) / 2, tp);
+            x += tp.measureText(bt) + GAP * d;
+        }
         drawWifi(c, x, cy, fg);
         x += (WIFI + GAP) * d;
         if (audio != 0) {
