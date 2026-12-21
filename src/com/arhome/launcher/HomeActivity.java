@@ -204,7 +204,7 @@ public class HomeActivity extends Activity {
         bottom.setGravity(Gravity.CENTER);
         allAppsArrow = arrowButton();
         FrameLayout.LayoutParams bl = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
-        bl.bottomMargin = Ui.dp(this, 40);
+        bl.bottomMargin = Ui.dp(this, 20);
         main.addView(bottom, bl);
         // move-mode controls live at the bottom (in place of "All apps") so the row doesn't shift
         LinearLayout moveBox = this.moveBox = new LinearLayout(this);
@@ -249,9 +249,9 @@ public class HomeActivity extends Activity {
     private View arrowButton() {
         final FrameLayout b = new FrameLayout(this);
         final IconView ic = new IconView(this, IconView.DOWN);
-        ic.setColor(0x99C9CCD4);
+        ic.setColor(0x59E8E8EC);   // bare chevron at 35%: the pill only shows with focus
         b.addView(ic, new FrameLayout.LayoutParams(Ui.dp(this, 20), Ui.dp(this, 20), Gravity.CENTER));
-        b.setBackground(Ui.round(0x0CFFFFFF, Ui.dp(this, 13)));
+        b.setBackground(null);
         b.setFocusable(true);
         b.setClickable(true);
         b.setContentDescription(getString(R.string.all_apps));
@@ -271,8 +271,8 @@ public class HomeActivity extends Activity {
         });
         b.setOnFocusChangeListener(new View.OnFocusChangeListener() {
             @Override public void onFocusChange(View v, boolean f) {
-                b.setBackground(Ui.round(f ? 0xE6E8E8EC : 0x0CFFFFFF, Ui.dp(HomeActivity.this, 13)));
-                ic.setColor(f ? 0xFF0B0B10 : 0x99C9CCD4);
+                b.setBackground(f ? Ui.round(0xE6E8E8EC, Ui.dp(HomeActivity.this, 13)) : null);
+                ic.setColor(f ? 0xFF0B0B10 : 0x59E8E8EC);
                 if (f) glow.fadeOut();
                 dimCells();
             }
@@ -304,14 +304,14 @@ public class HomeActivity extends Activity {
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) centreBox.getLayoutParams();
         lp.gravity = ap == 1 ? (Gravity.TOP | Gravity.CENTER_HORIZONTAL) : ap == 2 ? (Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL) : Gravity.CENTER;
         lp.topMargin = ap == 1 ? (sTop ? barH + Ui.dp(this, 16) : Ui.dp(this, 40)) : ap == 0 ? Ui.dp(this, 24) : 0;
-        lp.bottomMargin = ap == 2 ? (sBottom ? barH : 0) + Ui.dp(this, 40 + 26 + 12) : 0;   // above the arrow
+        lp.bottomMargin = ap == 2 ? (sBottom ? barH : 0) + Ui.dp(this, 20 + 26 + 16) : 0;   // above the arrow
         centreBox.setLayoutParams(lp);
 
         // "All apps": a pill at the bottom when the apps are centred, an arrow right under them otherwise
         // "All apps" is always a small arrow at the bottom of the screen
         if (allAppsArrow.getParent() == null) bottomBar.addView(allAppsArrow, new LinearLayout.LayoutParams(Ui.dp(this, 52), Ui.dp(this, 26)));
         FrameLayout.LayoutParams bl = (FrameLayout.LayoutParams) bottomBar.getLayoutParams();
-        bl.bottomMargin = Ui.dp(this, 40);   // same spot whichever edge the status bar is on
+        bl.bottomMargin = Ui.dp(this, 20);   // same spot whichever edge the status bar is on
         bottomBar.setLayoutParams(bl);
         // move-mode controls: at the bottom, or above the row when the row is down there
         FrameLayout.LayoutParams ml = (FrameLayout.LayoutParams) moveBox.getLayoutParams();
