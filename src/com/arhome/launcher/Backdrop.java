@@ -42,6 +42,12 @@ final class Backdrop extends FrameLayout {
     private Shader[] shaders;
     private float t;
     private int loadSeq;
+    /** Screensaver look: no dimming, stronger aurora, always moving. */
+    boolean bare;
+    /** The screensaver may show another mode than the home screen (e.g. a picture when there is no background). */
+    int forceMode = -1;
+    boolean inDream;
+    private static int lastApp;
     /** Runs on the main thread when the accent changed because the background picture did. */
     Runnable onAccent;
 
@@ -57,6 +63,7 @@ final class Backdrop extends FrameLayout {
         photoBox.addView(imgA, new LayoutParams(-1, -1));
         photoBox.addView(imgB, new LayoutParams(-1, -1));
         top = imgA;
+        if (lastApp != 0) appColor = lastApp;
         addView(photoBox, new LayoutParams(-1, -1));
         scrim = new View(c);
         scrim.setVisibility(GONE);
@@ -69,11 +76,12 @@ final class Backdrop extends FrameLayout {
     void apply() {
         Context c = getContext();
         int old = mode;
-        mode = Prefs.bgMode(c);
+        mode = forceMode >= 0 ? forceMode : Prefs.bgMode(c);
         dim = Prefs.bgDim(c);
         motion = Prefs.bgMotion(c);
         if (isPhoto(mode)) {
             scrim.setBackground(scrimFor(dim));
+            if (bare) scrim.setAlpha(0f);
             if (hiding || photoBox.getVisibility() != VISIBLE) showBox();
             loadPhoto();
             color = 0;
@@ -91,7 +99,7 @@ final class Backdrop extends FrameLayout {
     /** "Accent from background": re-derive the accent and tell the host if it moved. */
     private void refreshAccent() {
         Context c = getContext();
-        if (Prefs.accent(c) != Ui.ACCENT_BG) return;
+        if (inDream || Prefs.accent(c) != Ui.ACCENT_BG) return;
         int before = Ui.ACCENT;
         Ui.refreshAccent(c);
         if (before != Ui.ACCENT && onAccent != null) onAccent.run();
@@ -106,10 +114,10 @@ final class Backdrop extends FrameLayout {
         scrim.setVisibility(VISIBLE);
         if (shownKey != null) {                       // the picture was still fading out: bring it back
             top.setAlpha(1f);
-            scrim.setAlpha(1f);
+            scrim.setAlpha(bare ? 0f : 1f);
         } else {
             scrim.setAlpha(0f);
-            scrim.animate().alpha(1f).setDuration(500).start();
+            if (!bare) scrim.animate().alpha(1f).setDuration(500).start();
         }
     }
 
@@ -135,6 +143,7 @@ final class Backdrop extends FrameLayout {
     /** The focused app changed (only used by the "app colour" background). */
     void setAppColor(int brand) {
         appColor = brand == 0 ? NEUTRAL : (brand | 0xFF000000);
+        lastApp = appColor;
         if (mode == APP) fadeTo(appColor);
     }
 
@@ -142,6 +151,18 @@ final class Backdrop extends FrameLayout {
     void preview(int col) { if (mode == COLOR) { if (colorAnim != null) colorAnim.cancel(); color = col; invalidate(); } }
 
     void resume() { running = true; restartMotion(); }
+
+    /** In-app screensaver: lift the dimming, strengthen the colour and keep it moving. */
+    void setBare(boolean b) {
+        if (bare == b) return;
+        bare = b;
+        if (photoBox.getVisibility() == VISIBLE) { scrim.animate().cancel(); scrim.animate().alpha(b ? 0f : 1f).setDuration(900).start(); }
+        shaders = null;
+        invalidate();
+        restartMotion();
+    }
+
+    private boolean moving() { return motion || bare; }
 
     void pause() {
         running = false;
@@ -243,13 +264,13 @@ final class Backdrop extends FrameLayout {
 
     private void restartMotion() {
         removeCallbacks(tick);
-        if (!running || !motion || !isPhoto(mode) || shownKey == null) {
+        if (!running || !moving() || !isPhoto(mode) || shownKey == null) {
             if (zooming) stopZoom(true);
         } else if (!zooming) {
             zooming = true;
             zoom(true);
         }
-        if (running && motion && (mode == APP || mode == COLOR)) post(tick);
+        if (running && moving() && (mode == APP || mode == COLOR)) post(tick);
     }
 
     /** Stops the zoom; {@code smooth} eases back to normal size instead of jumping. */
@@ -264,7 +285,7 @@ final class Backdrop extends FrameLayout {
     private void zoom(final boolean in) {
         photoBox.animate().scaleX(in ? 1.035f : 1f).scaleY(in ? 1.035f : 1f).setDuration(90000)
                 .setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator())
-                .withEndAction(new Runnable() { @Override public void run() { if (zooming && running && motion) zoom(!in); } })
+                .withEndAction(new Runnable() { @Override public void run() { if (zooming && running && moving()) zoom(!in); } })
                 .start();
     }
 
@@ -272,7 +293,7 @@ final class Backdrop extends FrameLayout {
         @Override public void run() {
             t += 0.02f;
             invalidate();
-            if (running && motion && (mode == APP || mode == COLOR)) postDelayed(this, 50);   // ~20 fps is plenty for a slow drift
+            if (running && moving() && (mode == APP || mode == COLOR)) postDelayed(this, 50);   // ~20 fps is plenty for a slow drift
         }
     };
 
@@ -310,7 +331,7 @@ final class Backdrop extends FrameLayout {
         if (w == 0) return;
         if (shaders == null || shaderColor != color) {
             int[] base = {150, 105, 65};                  // strength for light, medium, strong dim
-            int a = base[Math.max(0, Math.min(2, dim))];
+            int a = bare ? 200 : base[Math.max(0, Math.min(2, dim))];
             int c1 = alpha(color, a), c2 = alpha(shift(color, 22, 0.95f), a * 3 / 4), c3 = alpha(shift(color, -18, 0.85f), a * 2 / 3);
             shaders = new Shader[]{
                     new RadialGradient(0, 0, w * 0.62f, new int[]{c1, alpha(c1, Color.alpha(c1) / 3), 0}, new float[]{0, 0.55f, 1}, Shader.TileMode.CLAMP),

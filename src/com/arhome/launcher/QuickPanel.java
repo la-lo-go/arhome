@@ -688,7 +688,11 @@ public class QuickPanel extends FrameLayout {
         openPage(title, new Runnable() {
             @Override public void run() { customizePage(); focusTitle(title); }
         });
-        View first = toggle(IconView.CLOCK, c.getString(R.string.tb_clock), null, Prefs.showClock(c), new Toggle() {
+        final int[] pos = {R.string.pos_top, R.string.pos_bottom, R.string.pos_hidden};
+        View first = cycle(IconView.BAR, c.getString(R.string.status_pos), pos, Prefs.statusPos(c), new Cycle() {
+            @Override public void set(int v) { Prefs.setStatusPos(c, v); host.onLookChanged(); }
+        });
+        toggle(IconView.CLOCK, c.getString(R.string.tb_clock), null, Prefs.showClock(c), new Toggle() {
             @Override public boolean flip(boolean v) { Prefs.setShowClock(c, v); host.onLookChanged(); return true; }
         });
         toggle(IconView.CALENDAR, c.getString(R.string.tb_date), null, Prefs.showDate(c), new Toggle() {
@@ -710,10 +714,6 @@ public class QuickPanel extends FrameLayout {
         });
         toggle(IconView.HEADPHONES, c.getString(R.string.tb_audio), c.getString(R.string.tb_audio_sub), Prefs.topAudio(c), new Toggle() {
             @Override public boolean flip(boolean v) { Prefs.setTopAudio(c, v); host.onLookChanged(); return true; }
-        });
-        final int[] pos = {R.string.pos_top, R.string.pos_bottom, R.string.pos_hidden};
-        cycle(IconView.BAR, c.getString(R.string.status_pos), pos, Prefs.statusPos(c), new Cycle() {
-            @Override public void set(int v) { Prefs.setStatusPos(c, v); host.onLookChanged(); }
         });
         hint(c.getString(R.string.status_hidden_hint), Ui.TEXT_DIM);
         if (first != null) first.requestFocus();
@@ -982,6 +982,7 @@ public class QuickPanel extends FrameLayout {
         final int[] hsv3 = {Math.round(hsv[0] / 5f) % 72, Math.round(hsv[1] * 20),
                 Math.max(0, Math.min(20, Math.round((hsv[2] - minV) / (1f - minV) * 20)))};
         final View preview = new View(c);
+        final int[] exact = {0};
         final TextView hex = Ui.text(c, "", 15, Ui.TEXT_DIM, true);
         LinearLayout pv = new LinearLayout(c);
         pv.setGravity(Gravity.CENTER_VERTICAL);
@@ -991,6 +992,50 @@ public class QuickPanel extends FrameLayout {
         pv.addView(hex);
         list.addView(pv, new LinearLayout.LayoutParams(-1, -2));
         final ColorSlider[] sl = new ColorSlider[3];
+        final Runnable[] upd = new Runnable[1];
+        // OK on the preview lets you type a hex code
+        pv.setFocusable(true);
+        final LinearLayout pvf = pv;
+        pv.setBackground(Ui.round(Color.TRANSPARENT, Ui.dp(c, 14)));
+        pv.setOnFocusChangeListener(new OnFocusChangeListener() {
+            @Override public void onFocusChange(View v, boolean f) {
+                pvf.setBackground(Ui.round(f ? Ui.ROW_FOCUS : Color.TRANSPARENT, Ui.dp(c, 14)));
+            }
+        });
+        pv.setOnClickListener(new OnClickListener() {
+            @Override public void onClick(View v) {
+                final android.widget.EditText et = new android.widget.EditText(c);
+                et.setSingleLine(true);
+                et.setText(hex.getText().toString());
+                et.setSelectAllOnFocus(true);
+                et.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+                        | android.text.InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);
+                new android.app.AlertDialog.Builder(c)
+                        .setTitle(R.string.hex_title)
+                        .setView(et)
+                        .setPositiveButton(android.R.string.ok, new android.content.DialogInterface.OnClickListener() {
+                            @Override public void onClick(android.content.DialogInterface d, int w) {
+                                String t = et.getText().toString().trim().replace("#", "");
+                                if (!t.matches("[0-9a-fA-F]{6}")) {
+                                    android.widget.Toast.makeText(c, R.string.hex_bad, android.widget.Toast.LENGTH_SHORT).show();
+                                    return;
+                                }
+                                float[] h = new float[3];
+                                Color.colorToHSV(0xFF000000 | Integer.parseInt(t, 16), h);
+                                hsv3[0] = Math.round(h[0] / 5f) % 72;
+                                hsv3[1] = Math.round(h[1] * 20);
+                                hsv3[2] = Math.max(0, Math.min(20, Math.round((h[2] - minV) / (1f - minV) * 20)));
+                                upd[0].run();
+                                exact[0] = 0xFF000000 | Integer.parseInt(t, 16);
+                                preview.setBackground(Ui.round(exact[0], Ui.dp(c, 14)));
+                                hex.setText("#" + t.toUpperCase());
+                                sink.set(exact[0]);
+                            }
+                        })
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .show();
+            }
+        });
         final Runnable update = new Runnable() {
             @Override public void run() {
                 int col = ColorSlider.color(hsv3, minV);
@@ -1000,6 +1045,7 @@ public class QuickPanel extends FrameLayout {
                 sink.set(col);
             }
         };
+        upd[0] = update;
         int[] icons = {IconView.SLIDERS, IconView.GLOW, IconView.SUN};
         int[] names = {R.string.hue, R.string.saturation, R.string.brightness};
         for (int k = 0; k < 3; k++) {
@@ -1076,7 +1122,7 @@ public class QuickPanel extends FrameLayout {
             @Override public void run() { customizePage(); focusTitle(c.getString(R.string.accent)); }
         });
         final int cur = Prefs.accent(c) <= 0 ? Ui.DEFAULT_ACCENT : Prefs.accent(c);
-        final TextView name = Ui.text(c, accentName(c, cur), 15, Ui.TEXT, true);
+        final TextView name = Ui.text(c, cur < Ui.ACCENTS.length ? accentName(c, cur) : "", 15, Ui.TEXT, true);   // rows below name themselves
         name.setGravity(Gravity.CENTER);
         LinearLayout rowv = new LinearLayout(c);
         rowv.setGravity(Gravity.CENTER);
@@ -1105,17 +1151,11 @@ public class QuickPanel extends FrameLayout {
             rowv.addView(sw, lp);
             if (i == cur) chosen = sw;
         }
-        final Swatch custom = new Swatch(c, Prefs.accentCustom(c), cur == Ui.ACCENT_CUSTOM);
-        custom.rainbow = true;
-        custom.setContentDescription(c.getString(R.string.accent_custom));
-        custom.setOnFocusChangeListener(new OnFocusChangeListener() {
-            @Override public void onFocusChange(View v, boolean f) {
-                custom.setFocused(f);
-                if (f) name.setText(c.getString(R.string.accent_custom));
-            }
-        });
-        custom.setOnClickListener(new OnClickListener() {
-            @Override public void onClick(View v) {
+        list.addView(rowv, new LinearLayout.LayoutParams(-1, -2));
+        list.addView(name, new LinearLayout.LayoutParams(-1, -2));
+        // custom colour: same sliders and hex code as the background colour
+        View custom = action(-1, c.getString(R.string.accent_custom), String.format("#%06X", Prefs.accentCustom(c) & 0xFFFFFF), new Runnable() {
+            @Override public void run() {
                 Prefs.setAccent(c, Ui.ACCENT_CUSTOM);
                 Ui.refreshAccent(c);
                 host.onAccentChanged();
@@ -1125,16 +1165,12 @@ public class QuickPanel extends FrameLayout {
                         Ui.refreshAccent(c);
                         host.onAccentChanged();
                     }
-                }, new Runnable() { @Override public void run() { accentPage(); } }, 0.55f);
+                }, new Runnable() { @Override public void run() { accentPage(); focusTitle(c.getString(R.string.accent_custom)); } }, 0.55f);
             }
         });
-        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(Ui.dp(c, 44), Ui.dp(c, 44));
-        clp.leftMargin = clp.rightMargin = Ui.dp(c, 4);
-        rowv.addView(custom, clp);
-        if (cur == Ui.ACCENT_CUSTOM) chosen = custom;
-        list.addView(rowv, new LinearLayout.LayoutParams(-1, -2));
-        list.addView(name, new LinearLayout.LayoutParams(-1, -2));
-        final boolean img = Backdrop.isPhoto(Prefs.bgMode(c));
+        leadSwatch(custom, Prefs.accentCustom(c));
+        if (cur == Ui.ACCENT_CUSTOM) { attach(checkMark(c)); chosen = custom; }
+        final boolean img = Backdrop.isPhoto(Prefs.bgMode(c)) || Prefs.bgMode(c) == Backdrop.COLOR;
         View fromBg = action(IconView.IMAGE, c.getString(R.string.accent_from_bg),
                 c.getString(img ? R.string.accent_from_bg_sub : R.string.accent_from_bg_off), img ? new Runnable() {
             @Override public void run() {
@@ -1252,6 +1288,11 @@ public class QuickPanel extends FrameLayout {
             action(IconView.OPEN, c.getString(R.string.saver_now), c.getString(R.string.saver_now_sub), new Runnable() {
                 @Override public void run() {
                     close();
+                    ComponentName now = Power.saver(c);
+                    if (now != null && now.getPackageName().equals(c.getPackageName())) {
+                        postDelayed(new Runnable() { @Override public void run() { host.startAmbient(); } }, 350);   // ours: start at once
+                        return;
+                    }
                     Power.startSaverSoon(c);
                     android.widget.Toast.makeText(c, R.string.saver_now_toast, android.widget.Toast.LENGTH_LONG).show();
                 }

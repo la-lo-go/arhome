@@ -1,56 +1,44 @@
 package com.arhome.launcher;
 
-import android.graphics.Bitmap;
-import android.graphics.Color;
 import android.service.dreams.DreamService;
-import android.widget.ImageView;
 
 import java.io.File;
 
-/** Screensaver: the current background picture, full screen, centre-cropped, nothing else on top. */
+/**
+ * Screensaver: the home screen background on its own, without dimming, icons or text.
+ * Pictures show as they are; colour backgrounds keep their moving aurora; with no background it shows the latest picture.
+ */
 public class BackdropDream extends DreamService {
-    private ImageView img;
+    private Backdrop bd;
 
     @Override public void onAttachedToWindow() {
         super.onAttachedToWindow();
         setInteractive(false);
         setFullscreen(true);
         setScreenBright(true);
-        img = new ImageView(this);
-        img.setBackgroundColor(Color.BLACK);
-        img.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        setContentView(img);
+        bd = new Backdrop(this);
+        bd.inDream = true;
+        bd.bare = true;
+        bd.forceMode = pick(this);
+        bd.setBackgroundColor(0xFF000000);
+        bd.setAlpha(0f);
+        setContentView(bd);
     }
 
     @Override public void onDreamingStarted() {
         super.onDreamingStarted();
-        final int w = Math.max(1, getResources().getDisplayMetrics().widthPixels);
-        final int h = Math.max(1, getResources().getDisplayMetrics().heightPixels);
-        final android.content.Context c = getApplicationContext();
-        Wallpapers.IO.execute(new Runnable() {
-            @Override public void run() {
-                int mode = pick(c);
-                final Bitmap b = mode < 0 ? null : Wallpapers.load(c, mode, w, h);
-                img.post(new Runnable() {
-                    @Override public void run() {
-                        if (b == null || img == null) return;
-                        img.setImageBitmap(b);
-                        img.setScaleX(1f);
-                        img.setScaleY(1f);
-                        img.animate().scaleX(1.06f).scaleY(1.06f).setDuration(120000).start();
-                    }
-                });
-            }
-        });
+        bd.apply();
+        bd.resume();
+        bd.animate().alpha(1f).setDuration(1200).start();
     }
 
-    /** The current picture mode, else the most recent daily picture or painting; -1 = none (black). */
-    private static int pick(android.content.Context c) {
+    /** -1 = same as the home screen; with no background, the most recent daily picture or painting. */
+    static int pick(android.content.Context c) {
         int cur = Prefs.bgMode(c);
-        if (Backdrop.isPhoto(cur) && Wallpapers.file(c, cur).exists()) return cur;
-        int best = -1;
+        if (cur != Backdrop.BLACK) return -1;
+        int best = Backdrop.BLACK;
         long t = 0;
-        for (int m : new int[]{Backdrop.DAILY, Backdrop.ART}) {
+        for (int m : new int[]{Backdrop.DAILY, Backdrop.ART, Backdrop.PINNED}) {
             File f = Wallpapers.file(c, m);
             if (f.exists() && f.lastModified() >= t) { t = f.lastModified(); best = m; }
         }
@@ -58,12 +46,12 @@ public class BackdropDream extends DreamService {
     }
 
     @Override public void onDreamingStopped() {
-        if (img != null) img.animate().cancel();
+        if (bd != null) bd.pause();
         super.onDreamingStopped();
     }
 
     @Override public void onDetachedFromWindow() {
-        img = null;
+        bd = null;
         super.onDetachedFromWindow();
     }
 }

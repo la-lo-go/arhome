@@ -1044,6 +1044,9 @@ public class HomeActivity extends Activity {
                     .removeActiveAdmin(new android.content.ComponentName(this, AdminReceiver.class));
         }
         if (i.hasExtra("demo_low_battery")) HomeKeyService.demoLowBattery(i.getIntExtra("demo_low_battery", 15));
+        if (i.getBooleanExtra("ambient", false)) h.postDelayed(new Runnable() {   // testing: in-app screensaver
+            @Override public void run() { startAmbient(); }
+        }, 800);
         if (i.getBooleanExtra("open_panel", false)) h.postDelayed(new Runnable() {
             @Override public void run() { openPanel(); }
         }, 300);
@@ -1126,6 +1129,7 @@ public class HomeActivity extends Activity {
     }
 
     @Override protected void onPause() {
+        stopAmbient(false);
         super.onPause();
         exitMove();
         backdrop.pause();
@@ -1137,6 +1141,56 @@ public class HomeActivity extends Activity {
         try { unregisterReceiver(pkgs); } catch (Exception ignored) {}
         if (battObs != null) getContentResolver().unregisterContentObserver(battObs);
         ((android.media.AudioManager) getSystemService(AUDIO_SERVICE)).unregisterAudioDeviceCallback(audioCb);
+    }
+
+    // ---------- in-app screensaver (AR Home background) ----------
+
+    private boolean ambient, swallowKeys;
+    private final java.util.HashMap<View, Float> ambientAlpha = new java.util.HashMap<>();
+
+    /** Fades everything but the background away; any key brings it back. Instant, unlike a system screensaver. */
+    void startAmbient() {
+        if (ambient) return;
+        ambient = true;
+        ambientAlpha.clear();
+        for (int i = 0; i < root.getChildCount(); i++) {
+            View v = root.getChildAt(i);
+            if (v == backdrop || v.getVisibility() != View.VISIBLE) continue;
+            ambientAlpha.put(v, v.getAlpha());
+            v.animate().cancel();
+            v.animate().alpha(0f).translationY(Ui.dp(this, 10)).setDuration(700)
+                    .setInterpolator(new android.view.animation.AccelerateInterpolator()).start();
+        }
+        backdrop.setBare(true);
+    }
+
+    private void stopAmbient(boolean animate) {
+        if (!ambient) return;
+        ambient = false;
+        for (java.util.Map.Entry<View, Float> en : ambientAlpha.entrySet()) {
+            View v = en.getKey();
+            v.animate().cancel();
+            if (animate) v.animate().alpha(en.getValue()).translationY(0).setDuration(450)
+                    .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+            else { v.setAlpha(en.getValue()); v.setTranslationY(0); }
+        }
+        ambientAlpha.clear();
+        backdrop.setBare(false);
+    }
+
+    @Override public boolean dispatchKeyEvent(KeyEvent e) {
+        if (ambient && e.getAction() == KeyEvent.ACTION_DOWN) {
+            if (e.getKeyCode() == KeyEvent.KEYCODE_VOLUME_UP || e.getKeyCode() == KeyEvent.KEYCODE_VOLUME_DOWN
+                    || e.getKeyCode() == KeyEvent.KEYCODE_VOLUME_MUTE) return super.dispatchKeyEvent(e);
+            stopAmbient(true);
+            swallowKeys = true;
+            return true;
+        }
+        if (swallowKeys) {                            // the key that woke it must not also act
+            if (e.getAction() == KeyEvent.ACTION_UP) swallowKeys = false;
+            return true;
+        }
+        return super.dispatchKeyEvent(e);
     }
 
     @Override public boolean onKeyDown(int code, KeyEvent e) {

@@ -156,8 +156,8 @@
     <string name="bg_pinned_pic">Pinned picture</string>
     <string name="bg_pinned_sub">Kept from a picture of the day</string>
     <string name="accent_from_bg">From background</string>
-    <string name="accent_from_bg_sub">Colour taken from the picture</string>
-    <string name="accent_from_bg_off">Needs a picture background</string>
+    <string name="accent_from_bg_sub">Colour taken from the background</string>
+    <string name="accent_from_bg_off">Needs a picture or colour background</string>
     <string name="bg_motion">Motion</string>
     <string name="bg_motion_sub">Slow drift or zoom</string>
     <string name="bg_dim">Dim</string>
@@ -203,4 +203,6 @@
     <string name="wx_loc_none">No cities found</string>
     <string name="wx_loc_error">Could not search. Check the connection.</string>
     <string name="back_home">Back to Home</string>
+    <string name="hex_title">Colour code (e.g. 23755A)</string>
+    <string name="hex_bad">Use 6 hex digits, like 23755A</string>
 </resources>

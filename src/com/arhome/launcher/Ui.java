@@ -43,7 +43,16 @@ final class Ui {
         if (i == ACCENT_CUSTOM) { ACCENT = Prefs.accentCustom(c); return; }
         if (i == ACCENT_BG) {
             int d = Prefs.bgDominant(c);
-            ACCENT = d != 0 && Backdrop.isPhoto(Prefs.bgMode(c)) ? d : ACCENTS[DEFAULT_ACCENT];
+            int bm = Prefs.bgMode(c);
+            if (bm == Backdrop.COLOR) {                   // a plain colour background: its own tone, made readable
+                float[] hsv = new float[3];
+                android.graphics.Color.colorToHSV(Prefs.bgColor(c), hsv);
+                hsv[1] = Math.max(0.28f, Math.min(0.6f, hsv[1] * 1.3f));
+                hsv[2] = 0.9f;
+                ACCENT = android.graphics.Color.HSVToColor(hsv);
+                return;
+            }
+            ACCENT = d != 0 && Backdrop.isPhoto(bm) ? d : ACCENTS[DEFAULT_ACCENT];
             return;
         }
         if (i <= 0 || i >= ACCENTS.length) i = DEFAULT_ACCENT;
