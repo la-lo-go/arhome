@@ -222,7 +222,13 @@ public class QuickPanel extends FrameLayout {
                         new Runnable() { @Override public void run() { idlePage(); } });
             }
             case "saver": {
-                if (!Power.canWrite(c) || Power.savers(c).isEmpty()) return null;
+                if (!Power.canWrite(c)) {   // installed without adb: Android's own screensaver settings
+                    final Intent ds = new Intent(android.provider.Settings.ACTION_DREAM_SETTINGS);
+                    if (ds.resolveActivity(c.getPackageManager()) == null) return null;
+                    return tile(k, IconView.IMAGE, c.getString(R.string.screensaver), c.getString(R.string.system_settings), false,
+                            new Runnable() { @Override public void run() { close(); try { c.startActivity(ds.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception ignored) {} } });
+                }
+                if (Power.savers(c).isEmpty()) return null;
                 boolean on = Power.saverEnabled(c);
                 return tile(k, IconView.IMAGE, c.getString(R.string.screensaver), on ? saverName(c) : c.getString(R.string.off), on,
                         new Runnable() { @Override public void run() { saverPage(); } });

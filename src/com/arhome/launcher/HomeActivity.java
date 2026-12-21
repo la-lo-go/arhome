@@ -531,6 +531,12 @@ public class HomeActivity extends Activity {
         int target = cell.getLeft() + cell.getWidth() / 2 - scroller.getWidth() / 2;
         int max = Math.max(0, row.getWidth() - scroller.getWidth());
         if (rowFits()) target = max / 2;   // all apps visible: keep the row still and centred
+        else {
+            // near either end, stick to the edge: the first and last few apps never nudge the row
+            int half = cell.getWidth() / 2;
+            if (target < half) target = 0;
+            else if (target > max - half) target = max;
+        }
         scroller.smoothScrollTo(Math.max(0, Math.min(max, target)), 0);
     }
 
@@ -1079,6 +1085,7 @@ public class HomeActivity extends Activity {
     @Override protected void onResume() {
         Ui.refreshAccent(this);
         super.onResume();
+        playEntrance();
         if (Prefs.stockMode(this)) {   // opened from Google TV's app list: AR Home is Home again
             Prefs.setStockMode(this, false);
             android.widget.Toast.makeText(this, R.string.back_to_arhome, android.widget.Toast.LENGTH_LONG).show();
@@ -1141,6 +1148,22 @@ public class HomeActivity extends Activity {
         try { unregisterReceiver(pkgs); } catch (Exception ignored) {}
         if (battObs != null) getContentResolver().unregisterContentObserver(battObs);
         ((android.media.AudioManager) getSystemService(AUDIO_SERVICE)).unregisterAudioDeviceCallback(audioCb);
+    }
+
+    /** Each time the home screen comes back, its items rise and fade in (the background stays put). */
+    private void playEntrance() {
+        if (root == null) return;
+        for (int i = 0; i < root.getChildCount(); i++) {
+            final View v = root.getChildAt(i);
+            if (v == backdrop || v.getVisibility() != View.VISIBLE || v == panel) continue;
+            final float a = v.getAlpha();
+            if (a == 0f) continue;
+            v.animate().cancel();
+            v.setAlpha(0f);
+            v.setTranslationY(Ui.dp(this, 10));
+            v.animate().alpha(a).translationY(0).setDuration(420)
+                    .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+        }
     }
 
     // ---------- in-app screensaver (AR Home background) ----------
