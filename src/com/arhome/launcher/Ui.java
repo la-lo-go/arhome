@@ -96,7 +96,16 @@ final class Ui {
         return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, c.getResources().getDisplayMetrics()));
     }
 
+    /** Pseudo app "Screensaver" (SaverActivity), pinnable like any app. */
+    static final String SAVER = "arhome.screensaver";
+
+    /** Pin key for a list entry: the package, or SAVER for our own screensaver entry. */
+    static String key(ResolveInfo ri) {
+        return ri.activityInfo.name.endsWith(".SaverActivity") ? SAVER : ri.activityInfo.packageName;
+    }
+
     static Intent launchIntent(Context c, String pkg) {
+        if (SAVER.equals(pkg)) return new Intent(c, SaverActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         PackageManager pm = c.getPackageManager();
         Intent i = pm.getLeanbackLaunchIntentForPackage(pkg);
         if (i == null) i = pm.getLaunchIntentForPackage(pkg);
@@ -106,6 +115,7 @@ final class Ui {
 
     /** Installed, enabled and not suspended (debloated apps are suspended). */
     static boolean usable(Context c, String pkg) {
+        if (SAVER.equals(pkg)) return true;
         try {
             ApplicationInfo ai = c.getPackageManager().getApplicationInfo(pkg, 0);
             return ai.enabled && (ai.flags & ApplicationInfo.FLAG_SUSPENDED) == 0;
@@ -115,6 +125,7 @@ final class Ui {
     }
 
     static String label(Context c, String pkg) {
+        if (SAVER.equals(pkg)) return c.getString(R.string.saver_app);
         try {
             PackageManager pm = c.getPackageManager();
             return pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString();
@@ -124,6 +135,7 @@ final class Ui {
     }
 
     static Drawable banner(Context c, String pkg) {
+        if (SAVER.equals(pkg)) return null;   // drawn as icon + name on the accent gradient
         PackageManager pm = c.getPackageManager();
         try {
             Intent i = pm.getLeanbackLaunchIntentForPackage(pkg);
@@ -138,6 +150,16 @@ final class Ui {
     }
 
     static Drawable icon(Context c, String pkg) {
+        if (SAVER.equals(pkg)) {
+            int s = dp(c, 64);
+            IconView v = new IconView(c, IconView.IMAGE);
+            v.setColor(TEXT);
+            v.measure(View.MeasureSpec.makeMeasureSpec(s, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(s, View.MeasureSpec.EXACTLY));
+            v.layout(0, 0, s, s);
+            Bitmap bm = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);
+            v.draw(new Canvas(bm));
+            return new android.graphics.drawable.BitmapDrawable(c.getResources(), bm);
+        }
         try { return c.getPackageManager().getApplicationIcon(pkg); } catch (Exception e) { return null; }
     }
 
@@ -263,6 +285,7 @@ final class Ui {
 
     /** Brand colour: known table, else the most vivid colour in the banner/icon, else off-white. */
     static int brand(Context c, String pkg) {
+        if (SAVER.equals(pkg)) return ACCENT;
         Integer k = BRANDS.get(pkg);
         if (k != null) return k;
         Integer cached = brandCache.get(pkg);
@@ -322,6 +345,8 @@ final class Ui {
                 byPkg.put(pkg, ri);
             }
         }
+        ResolveInfo saver = pm.resolveActivity(new Intent().setClassName(c, SaverActivity.class.getName()), 0);
+        if (saver != null) byPkg.put(SAVER, saver);
         List<ResolveInfo> out = new ArrayList<>(byPkg.values());
         final java.text.Collator col = java.text.Collator.getInstance();
         final PackageManager fpm = pm;

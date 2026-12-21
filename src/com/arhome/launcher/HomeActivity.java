@@ -886,6 +886,7 @@ public class HomeActivity extends Activity {
         scrim.animate().alpha(0f).setDuration(180).withEndAction(new Runnable() {
             @Override public void run() { scrim.setVisibility(View.GONE); }
         }).start();
+        if (ambient) return;                    // closed to start the screensaver: apps stay unfocusable until it ends
         main.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
         if (!cells.isEmpty()) restoreFocus();   // back to the app you were on before opening it
         else if (status.isShown()) status.requestFocus();
@@ -1054,6 +1055,12 @@ public class HomeActivity extends Activity {
                     .removeActiveAdmin(new android.content.ComponentName(this, AdminReceiver.class));
         }
         if (i.hasExtra("demo_low_battery")) HomeKeyService.demoLowBattery(i.getIntExtra("demo_low_battery", 15));
+        if (i.getBooleanExtra("start_saver", false)) {
+            i.removeExtra("start_saver");
+            h.postDelayed(new Runnable() {
+                @Override public void run() { startSaver(); }
+            }, 450);   // let the entrance animation settle first
+        }
         if (i.getBooleanExtra("ambient", false)) h.postDelayed(new Runnable() {   // testing: in-app screensaver
             @Override public void run() { startAmbient(); }
         }, 800);
@@ -1141,6 +1148,7 @@ public class HomeActivity extends Activity {
 
     @Override protected void onPause() {
         stopAmbient(false);
+        hideCountdown(false);
         super.onPause();
         exitMove();
         backdrop.pause();
@@ -1182,7 +1190,7 @@ public class HomeActivity extends Activity {
         ambientAlpha.clear();
         for (int i = 0; i < root.getChildCount(); i++) {
             View v = root.getChildAt(i);
-            if (v == backdrop || v.getVisibility() != View.VISIBLE) continue;
+            if (v == backdrop || v == panel || v == scrim || v.getVisibility() != View.VISIBLE) continue;
             ambientAlpha.put(v, v.getAlpha());
             v.animate().cancel();
             v.animate().alpha(0f).translationY(Ui.dp(this, 10)).setDuration(700)
@@ -1203,9 +1211,72 @@ public class HomeActivity extends Activity {
         }
         ambientAlpha.clear();
         backdrop.setBare(false);
+        if (main.getDescendantFocusability() == ViewGroup.FOCUS_BLOCK_DESCENDANTS && !panel.isOpen()) {
+            main.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
+            if (!cells.isEmpty()) restoreFocus(); else if (status.isShown()) status.requestFocus();
+        }
+    }
+
+    // ------------------------------------------------------------------ screensaver countdown
+
+    private TextView countdown;
+    private int countLeft;
+    private final Runnable countTick = new Runnable() {
+        @Override public void run() {
+            if (countdown == null) return;
+            if (--countLeft <= 0) { hideCountdown(false); return; }
+            countdown.setText(getString(R.string.saver_in, countLeft));
+            h.postDelayed(this, 1000);
+        }
+    };
+
+    /** "Screensaver" app / Start now: ours starts at once, any other one after Android's minimum idle time. */
+    void startSaver() {
+        ComponentName now = Power.saver(this);
+        if (now != null && now.getPackageName().equals(getPackageName())) startAmbient();
+        else saverCountdown();
+    }
+
+    /** Small pill at the bottom counting down until the system screensaver kicks in; any key cancels it. */
+    void saverCountdown() {
+        if (!Power.canWrite(this)) {
+            try { startActivity(new Intent(android.provider.Settings.ACTION_DREAM_SETTINGS)); } catch (Exception ignored) {}
+            return;
+        }
+        Power.startSaverSoon(this);
+        if (countdown == null) {
+            countdown = Ui.text(this, "", 14, Ui.TEXT_DIM, false);
+            countdown.setBackground(Ui.round(0xCC15151C, Ui.dp(this, 18)));
+            countdown.setPadding(Ui.dp(this, 18), Ui.dp(this, 8), Ui.dp(this, 18), Ui.dp(this, 8));
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+            lp.bottomMargin = Ui.dp(this, 56);
+            root.addView(countdown, lp);
+        }
+        countLeft = 10;
+        countdown.setText(getString(R.string.saver_in, countLeft));
+        countdown.setAlpha(0f);
+        countdown.animate().alpha(1f).setDuration(250).start();
+        h.removeCallbacks(countTick);
+        h.postDelayed(countTick, 1000);
+    }
+
+    private void hideCountdown(boolean cancelled) {
+        h.removeCallbacks(countTick);
+        if (countdown == null) return;
+        final View v = countdown;
+        countdown = null;
+        v.animate().alpha(0f).setDuration(200).withEndAction(new Runnable() {
+            @Override public void run() { root.removeView(v); }
+        }).start();
+        if (cancelled) Power.restoreAfterStart(this);
     }
 
     @Override public boolean dispatchKeyEvent(KeyEvent e) {
+        if (countdown != null && e.getAction() == KeyEvent.ACTION_DOWN) {
+            hideCountdown(true);
+            swallowKeys = true;
+            return true;
+        }
         if (ambient && e.getAction() == KeyEvent.ACTION_DOWN) {
             if (e.getKeyCode() == KeyEvent.KEYCODE_VOLUME_UP || e.getKeyCode() == KeyEvent.KEYCODE_VOLUME_DOWN
                     || e.getKeyCode() == KeyEvent.KEYCODE_VOLUME_MUTE) return super.dispatchKeyEvent(e);
@@ -1240,6 +1311,7 @@ public class HomeActivity extends Activity {
 
     @Override protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
+        if (i.getBooleanExtra("start_saver", false)) { if (panel.isOpen()) panel.close(); handleIntent(i); return; }
         boolean scripted = i.hasExtra("set_pins") || i.hasExtra("show_labels") || i.hasExtra("demo_charging") || i.hasExtra("open_panel") || i.hasExtra("ring_style") || i.hasExtra("bg_mode") || i.hasExtra("bg_reset");
         handleIntent(i);
         if (scripted) { buildCards(true); refreshStatus(); return; }

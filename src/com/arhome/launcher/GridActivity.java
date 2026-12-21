@@ -97,7 +97,7 @@ abstract class GridActivity extends Activity {
             }
             final Cell c = new Cell();
             c.ri = ri;
-            c.pkg = ri.activityInfo.packageName;
+            c.pkg = Ui.key(ri);
             c.brand = Ui.brand(this, c.pkg);
             LinearLayout cellView = new LinearLayout(this);
             cellView.setOrientation(LinearLayout.VERTICAL);

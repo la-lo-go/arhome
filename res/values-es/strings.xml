@@ -92,7 +92,6 @@
     <string name="system">Sistema</string>
     <string name="saver_now">Ver ahora</string>
     <string name="saver_now_sub">Empieza a los pocos segundos de soltar el mando</string>
-    <string name="saver_now_toast">Suelta el mando: el salvapantallas empieza en unos 10 segundos</string>
     <string name="bt_tile_sub">Dispositivos</string>
     <string name="timer_tile">Temporizador</string>
     <string name="quiet_tile">Modo silencioso</string>
@@ -204,4 +203,7 @@
     <string name="back_home">Volver al inicio</string>
     <string name="hex_title">Código de color (p. ej. 23755A)</string>
     <string name="hex_bad">Usa 6 dígitos hexadecimales, como 23755A</string>
+    <string name="saver_app">Salvapantallas</string>
+    <string name="saver_in">Salvapantallas en %1$d</string>
+    <string name="saver_now_sub_ours">Empieza al momento</string>
 </resources>

@@ -93,7 +93,6 @@
     <string name="system">System</string>
     <string name="saver_now">Start now</string>
     <string name="saver_now_sub">Starts after a few seconds without touching the remote</string>
-    <string name="saver_now_toast">Put the remote down: the screensaver starts in about 10 seconds</string>
     <string name="bt_tile_sub">Devices</string>
     <string name="timer_tile">Timer</string>
     <string name="quiet_tile">Quiet mode</string>
@@ -205,4 +204,7 @@
     <string name="back_home">Back to Home</string>
     <string name="hex_title">Colour code (e.g. 23755A)</string>
     <string name="hex_bad">Use 6 hex digits, like 23755A</string>
+    <string name="saver_app">Screensaver</string>
+    <string name="saver_in">Screensaver in %1$d</string>
+    <string name="saver_now_sub_ours">Starts right away</string>
 </resources>

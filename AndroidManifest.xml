@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.arhome.launcher" android:versionCode="21" android:versionName="3.8">
+    package="com.arhome.launcher" android:versionCode="22" android:versionName="3.9">
     <!-- programme artwork published by apps (posters are often on the web or the media server) -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- read the Watch next row and channels that apps publish for the TV home screen -->
@@ -27,6 +27,13 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.HOME"/>
                 <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER"/>
+            </intent-filter>
+        </activity>
+        <activity android:name=".SaverActivity" android:exported="true" android:label="@string/saver_app"
+            android:theme="@android:style/Theme.NoDisplay" android:excludeFromRecents="true" android:noHistory="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER"/>
             </intent-filter>
         </activity>

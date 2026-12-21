@@ -1294,16 +1294,16 @@ public class QuickPanel extends FrameLayout {
         }
         if (cur != null) {
             section(c.getString(R.string.saver_options));
-            action(IconView.OPEN, c.getString(R.string.saver_now), c.getString(R.string.saver_now_sub), new Runnable() {
+            action(IconView.OPEN, c.getString(R.string.saver_now), c.getString(cur.getPackageName().equals(c.getPackageName()) ? R.string.saver_now_sub_ours : R.string.saver_now_sub), new Runnable() {
                 @Override public void run() {
-                    close();
                     ComponentName now = Power.saver(c);
                     if (now != null && now.getPackageName().equals(c.getPackageName())) {
-                        postDelayed(new Runnable() { @Override public void run() { host.startAmbient(); } }, 350);   // ours: start at once
+                        host.startAmbient();   // ours: start at once, while the panel slides away
+                        close();
                         return;
                     }
-                    Power.startSaverSoon(c);
-                    android.widget.Toast.makeText(c, R.string.saver_now_toast, android.widget.Toast.LENGTH_LONG).show();
+                    close();
+                    host.saverCountdown();
                 }
             });
             final View delay = action(IconView.TIMER, c.getString(R.string.saver_start), HomeActivity.duration(c, Power.saverDelay(c)), null);

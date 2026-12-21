@@ -111,6 +111,7 @@ public class AppsActivity extends GridActivity {
 
     private void launch(Cell c) {
         Intent it = Ui.launchIntent(this, c.pkg);
+        if (it == null && Ui.SAVER.equals(c.pkg)) return;
         if (it == null) it = new Intent(Intent.ACTION_MAIN).setComponent(Ui.cn(c.ri)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         try { startActivity(it); } catch (Exception ignored) {}
     }
