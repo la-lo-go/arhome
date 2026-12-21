@@ -792,6 +792,8 @@ public class HomeActivity extends Activity {
         lastFocusedPkg = pkg;
         content.setVisibility(View.VISIBLE);
         content.setAlpha(0f);
+        bottomBar.animate().alpha(0f).setDuration(150).start();   // no All apps arrow while browsing posters
+        allAppsArrow.setFocusable(false);
         timeBox.animate().alpha(0f).setDuration(150).start();          // room for the row on small screens
         status.animate().alpha(0f).setDuration(150).start();
         status.setFocusable(false);
@@ -823,6 +825,8 @@ public class HomeActivity extends Activity {
         timeBox.animate().alpha(1f).setDuration(150).start();
         status.animate().alpha(1f).setDuration(150).start();
         status.setFocusable(true);
+        bottomBar.animate().alpha(1f).setDuration(150).start();
+        allAppsArrow.setFocusable(true);
         scroller.animate().alpha(1f).setDuration(150).start();
         scroller.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
         restoreFocus();
