@@ -150,6 +150,7 @@ final class Power {
 
     static String saverName(Context c, ServiceInfo si) {
         if (si.packageName.equals("com.google.android.apps.tv.dreamx")) return c.getString(R.string.saver_ambient);
+        if (si.packageName.equals(c.getPackageName())) return c.getString(R.string.saver_backdrop);
         if (si.packageName.equals("com.android.dreams.basic")) return c.getString(R.string.saver_colors);
         CharSequence app = si.applicationInfo.loadLabel(c.getPackageManager());
         return app.toString();
@@ -157,6 +158,7 @@ final class Power {
 
     static String saverDesc(Context c, ServiceInfo si) {
         if (si.packageName.equals("com.google.android.apps.tv.dreamx")) return c.getString(R.string.saver_ambient_sub);
+        if (si.packageName.equals(c.getPackageName())) return c.getString(R.string.saver_backdrop_sub);
         return null;
     }
 

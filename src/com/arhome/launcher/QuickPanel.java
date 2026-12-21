@@ -806,7 +806,7 @@ public class QuickPanel extends FrameLayout {
 
     private String wallSub(Context c, int mode, int fallback) {
         // short: "Aurora boreal sobre Hamnøy, en Noruega" without the photographer credit
-        String cap = Prefs.wallCaption(c, mode).replaceAll("\\s*\\(©.*\\)\\s*$", "").trim();
+        String cap = Prefs.shortCaption(c, mode);
         return cap.isEmpty() ? c.getString(fallback) : cap;
     }
 
@@ -831,6 +831,10 @@ public class QuickPanel extends FrameLayout {
                     host.onBackdropChanged();
                 }
             });
+            if (mode == Backdrop.DAILY || mode == Backdrop.ART || mode == Backdrop.PINNED)
+                cycle(IconView.IMAGE, c.getString(R.string.bg_caption), new int[]{R.string.pos_bleft, R.string.pos_bright, R.string.cap_off}, Prefs.capPos(c), new Cycle() {
+                    @Override public void set(int v) { Prefs.setCapPos(c, v); host.onLookChanged(); }
+                });
             section(c.getString(R.string.bg_choose));
         }
         View sel = null;

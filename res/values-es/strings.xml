@@ -68,6 +68,12 @@
     <string name="idle_after">Tras %1$s de inactividad</string>
     <string name="never">Nunca</string>
     <string name="screensaver">Salvapantallas</string>
+    <string name="bg_caption">Nombre de la imagen</string>
+    <string name="pos_bleft">Abajo a la izquierda</string>
+    <string name="pos_bright">Abajo a la derecha</string>
+    <string name="cap_off">Oculto</string>
+    <string name="saver_backdrop">Fondo de AR Home</string>
+    <string name="saver_backdrop_sub">Tu imagen de fondo, a pantalla completa</string>
     <string name="saver_none">Ninguno</string>
     <string name="saver_none_sub">La pantalla solo se apaga al no usarla</string>
     <string name="saver_ambient">Ambient de Google</string>

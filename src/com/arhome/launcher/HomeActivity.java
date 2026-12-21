@@ -39,6 +39,14 @@ public class HomeActivity extends Activity {
     private FrameLayout main;
     private TextView clock, date, emptyHint, moveHint;
     private LinearLayout moveActions, bottomBar;
+    private TextView caption;                       // name of the background picture, bottom corner
+    private final android.content.SharedPreferences.OnSharedPreferenceChangeListener capListener =
+            new android.content.SharedPreferences.OnSharedPreferenceChangeListener() {
+        @Override public void onSharedPreferenceChanged(android.content.SharedPreferences p, String key) {
+            if (key != null && (key.startsWith("wall_cap_") || key.equals("bg_mode") || key.equals("cap_pos")))
+                runOnUiThread(new Runnable() { @Override public void run() { updateCaption(); } });
+        }
+    };
     private ArrowsView arrows;
     private View movingCell;   // non-null while a Home card is being moved
     private StatusView status;
@@ -206,6 +214,13 @@ public class HomeActivity extends Activity {
         FrameLayout.LayoutParams bl = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
         bl.bottomMargin = Ui.dp(this, 20);
         main.addView(bottom, bl);
+        caption = Ui.text(this, "", 12, Ui.TEXT_DIM, false);
+        caption.setSingleLine(true);
+        caption.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        caption.setMaxWidth(getResources().getDisplayMetrics().widthPixels * 2 / 5);
+        caption.setVisibility(View.GONE);
+        main.addView(caption, new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START));
+        Prefs.prefs(this).registerOnSharedPreferenceChangeListener(capListener);
         // move-mode controls live at the bottom (in place of "All apps") so the row doesn't shift
         LinearLayout moveBox = this.moveBox = new LinearLayout(this);
         moveBox.setOrientation(LinearLayout.VERTICAL);
@@ -319,6 +334,24 @@ public class HomeActivity extends Activity {
         ml.topMargin = ap == 2 ? (sTop ? barH + Ui.dp(this, 24) : Ui.dp(this, 48)) : 0;
         ml.bottomMargin = ap == 2 ? 0 : Ui.dp(this, 36) + (sBottom ? barH : 0);
         moveBox.setLayoutParams(ml);
+        updateCaption();
+    }
+
+    /** The picture's name, level with the All apps arrow; above the status bar when that is at the bottom. */
+    private void updateCaption() {
+        if (caption == null) return;
+        int pos = Prefs.capPos(this);
+        String t = pos == 2 ? "" : Prefs.shortCaption(this, Prefs.bgMode(this));
+        caption.setText(t);
+        caption.setVisibility(t.isEmpty() ? View.GONE : View.VISIBLE);
+        FrameLayout.LayoutParams cl = (FrameLayout.LayoutParams) caption.getLayoutParams();
+        cl.gravity = Gravity.BOTTOM | (pos == 1 ? Gravity.END : Gravity.START);
+        int side = Ui.dp(this, 56);
+        cl.leftMargin = pos == 1 ? 0 : side;
+        cl.rightMargin = pos == 1 ? side : 0;
+        // arrow is 26 dp high, 20 dp from the bottom: centre the text on it
+        cl.bottomMargin = Ui.dp(this, 25) + (Prefs.statusPos(this) == 1 ? Ui.dp(this, 96) : 0);
+        caption.setLayoutParams(cl);
     }
 
     boolean hasBattery() { return lastBatt >= 0; }
@@ -792,6 +825,7 @@ public class HomeActivity extends Activity {
         lastFocusedPkg = pkg;
         content.setVisibility(View.VISIBLE);
         content.setAlpha(0f);
+        caption.animate().alpha(0f).setDuration(150).start();
         bottomBar.animate().alpha(0f).setDuration(150).start();   // no All apps arrow while browsing posters
         allAppsArrow.setFocusable(false);
         timeBox.animate().alpha(0f).setDuration(150).start();          // room for the row on small screens
@@ -825,6 +859,7 @@ public class HomeActivity extends Activity {
         timeBox.animate().alpha(1f).setDuration(150).start();
         status.animate().alpha(1f).setDuration(150).start();
         status.setFocusable(true);
+        caption.animate().alpha(1f).setDuration(150).start();
         bottomBar.animate().alpha(1f).setDuration(150).start();
         allAppsArrow.setFocusable(true);
         scroller.animate().alpha(1f).setDuration(150).start();

@@ -69,6 +69,12 @@
     <string name="idle_after">After %1$s of inactivity</string>
     <string name="never">Never</string>
     <string name="screensaver">Screensaver</string>
+    <string name="bg_caption">Picture name</string>
+    <string name="pos_bleft">Bottom left</string>
+    <string name="pos_bright">Bottom right</string>
+    <string name="cap_off">Off</string>
+    <string name="saver_backdrop">AR Home background</string>
+    <string name="saver_backdrop_sub">Your background picture, full screen</string>
     <string name="saver_none">None</string>
     <string name="saver_none_sub">The screen just turns off when idle</string>
     <string name="saver_ambient">Google Ambient</string>

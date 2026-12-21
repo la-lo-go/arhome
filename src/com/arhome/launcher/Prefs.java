@@ -50,6 +50,14 @@ final class Prefs {
     static void setBgMode(Context c, int v) { sp(c).edit().putInt("bg_mode", v).apply(); }
     static int bgColor(Context c) { return sp(c).getInt("bg_color", 0xFF4C6EF5); }
     static void setBgColor(Context c, int v) { sp(c).edit().putInt("bg_color", v).apply(); }
+    /** Where the picture's name shows on the home screen: 0 bottom left, 1 bottom right, 2 off. */
+    static int capPos(Context c) { return sp(c).getInt("cap_pos", 0); }
+    static void setCapPos(Context c, int v) { sp(c).edit().putInt("cap_pos", v).apply(); }
+    /** Short picture name (no photographer credit) for the picture modes that have one, else "". */
+    static String shortCaption(Context c, int mode) {
+        if (mode != Backdrop.DAILY && mode != Backdrop.ART && mode != Backdrop.PINNED) return "";
+        return wallCaption(c, mode).replaceAll("\\s*\\(©.*\\)\\s*$", "").trim();
+    }
     static int bgDim(Context c) { return sp(c).getInt("bg_dim", 1); }
     static void setBgDim(Context c, int v) { sp(c).edit().putInt("bg_dim", v).apply(); }
     static boolean bgMotion(Context c) { return sp(c).getBoolean("bg_motion", true); }
