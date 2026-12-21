@@ -10,7 +10,7 @@ public class IconView extends View {
             GEAR = 8, TIMER = 9, POWER = 10, HELP = 11, PLUS = 12, BATTERY = 13, HEADPHONES = 14,
             CHECK = 15, BACK = 16, OPEN = 17, MINUS = 18, INFO = 19, HOME = 20, IMAGE = 21,
             PLAY = 22, PAUSE = 23, REW = 24, FWD = 25, LINK = 26, SLIDERS = 27, CALENDAR = 28, GLOW = 29, DOWN = 30, CLOUD = 31, BAR = 32, CLOCK = 33,
-            MOTION = 34, PAINTING = 35, LANDSCAPE = 36, FOLDER = 37, PIN = 38, UP = 39;
+            MOTION = 34, PAINTING = 35, LANDSCAPE = 36, FOLDER = 37, PIN = 38, UP = 39, ETHERNET = 40;
 
     private int type;
 
@@ -68,6 +68,17 @@ public class IconView extends View {
                 cut.addCircle(cx + 5 * u, cy - 4 * u, 7.5f * u, Path.Direction.CW);
                 path.op(cut, Path.Op.DIFFERENCE);
                 c.drawPath(path, p);
+                break;
+            case ETHERNET:                               // three boxes joined like a network
+                p.setStyle(Paint.Style.FILL);
+                c.drawRect(cx - 2.5f * u, cy - 8.5f * u, cx + 2.5f * u, cy - 3.5f * u, p);
+                c.drawRect(cx - 9.5f * u, cy + 3.5f * u, cx - 4.5f * u, cy + 8.5f * u, p);
+                c.drawRect(cx + 4.5f * u, cy + 3.5f * u, cx + 9.5f * u, cy + 8.5f * u, p);
+                p.setStyle(Paint.Style.STROKE);
+                c.drawLine(cx, cy - 3.5f * u, cx, cy, p);
+                c.drawLine(cx - 7 * u, cy, cx + 7 * u, cy, p);
+                c.drawLine(cx - 7 * u, cy, cx - 7 * u, cy + 3.5f * u, p);
+                c.drawLine(cx + 7 * u, cy, cx + 7 * u, cy + 3.5f * u, p);
                 break;
             case WIFI:
                 for (int i = 1; i <= 3; i++) {

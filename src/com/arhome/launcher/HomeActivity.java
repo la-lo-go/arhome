@@ -144,6 +144,8 @@ public class HomeActivity extends Activity {
         });
         status.setOnKeyListener(new View.OnKeyListener() {
             @Override public boolean onKey(View v, int code, KeyEvent e) {
+                // nothing to its sides: left/right must not jump to some app
+                if (code == KeyEvent.KEYCODE_DPAD_RIGHT || code == KeyEvent.KEYCODE_DPAD_LEFT) return true;
                 int toward = Prefs.statusPos(HomeActivity.this) == 1 ? KeyEvent.KEYCODE_DPAD_UP : KeyEvent.KEYCODE_DPAD_DOWN;
                 if (code != toward || cells.isEmpty() || content.getVisibility() == View.VISIBLE) return false;
                 if (e.getAction() == KeyEvent.ACTION_DOWN) restoreFocus();   // back to the app you were on
@@ -885,8 +887,8 @@ public class HomeActivity extends Activity {
             @Override public void run() { scrim.setVisibility(View.GONE); }
         }).start();
         main.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
-        if (status.isShown()) status.requestFocus();
-        else restoreFocus();                 // status bar hidden: back to the apps
+        if (!cells.isEmpty()) restoreFocus();   // back to the app you were on before opening it
+        else if (status.isShown()) status.requestFocus();
     }
 
     void onLabelsChanged() { buildCards(true); }
@@ -925,6 +927,8 @@ public class HomeActivity extends Activity {
     }
 
     boolean wifiOn() { return lastEth || lastWifi >= 0; }
+
+    boolean onEthernet() { return lastEth; }
 
     String wifiShort() {
         if (lastEth) return getString(R.string.ethernet);

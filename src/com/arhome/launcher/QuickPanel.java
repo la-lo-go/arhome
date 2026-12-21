@@ -199,6 +199,9 @@ public class QuickPanel extends FrameLayout {
         final Context c = getContext();
         switch (k) {
             case "wifi":
+                if (host.onEthernet())     // wired: say so, instead of a Wi-Fi tile reading "Ethernet"
+                    return tile(k, IconView.ETHERNET, c.getString(R.string.ethernet), c.getString(R.string.connected), true,
+                            settings(Settings.ACTION_WIFI_SETTINGS));
                 return tile(k, IconView.WIFI, c.getString(R.string.wifi), host.wifiShort(), host.wifiOn(),
                         settings(Settings.ACTION_WIFI_SETTINGS));
             case "audio":
