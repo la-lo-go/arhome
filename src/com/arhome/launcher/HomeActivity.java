@@ -217,7 +217,9 @@ public class HomeActivity extends Activity {
         caption = Ui.text(this, "", 12, Ui.TEXT_DIM, false);
         caption.setSingleLine(true);
         caption.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        caption.setMaxWidth(getResources().getDisplayMetrics().widthPixels * 2 / 5);
+        // stop short of the centred All apps chevron on any screen size
+        caption.setMaxWidth(Math.min(getResources().getDisplayMetrics().widthPixels * 2 / 5,
+                getResources().getDisplayMetrics().widthPixels / 2 - Ui.dp(this, 56) - Ui.dp(this, 44)));
         caption.setVisibility(View.GONE);
         main.addView(caption, new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START));
         Prefs.prefs(this).registerOnSharedPreferenceChangeListener(capListener);
@@ -252,6 +254,7 @@ public class HomeActivity extends Activity {
         root.addView(panel, pl);
 
         setContentView(root);
+        lastCfg = new android.content.res.Configuration(getResources().getConfiguration());
         applyLook();
         handleIntent(getIntent());
         buildCards(true);
@@ -1056,6 +1059,18 @@ public class HomeActivity extends Activity {
         homeAsk = HomeButton.ask(this, root, new View[] { main, panel }, new Runnable() {
             @Override public void run() { homeAsk = null; buildCards(false); }
         });
+    }
+
+    private android.content.res.Configuration lastCfg;
+
+    /** Layout sizes are fixed at build time, so rebuild when the screen metrics or text settings change. */
+    @Override public void onConfigurationChanged(android.content.res.Configuration nc) {
+        super.onConfigurationChanged(nc);
+        android.content.res.Configuration o = lastCfg;
+        lastCfg = new android.content.res.Configuration(nc);
+        if (o == null) return;
+        if (o.densityDpi != nc.densityDpi || o.screenWidthDp != nc.screenWidthDp || o.screenHeightDp != nc.screenHeightDp
+                || o.fontScale != nc.fontScale || !o.getLocales().equals(nc.getLocales())) recreate();
     }
 
     @Override protected void onResume() {

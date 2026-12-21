@@ -51,7 +51,9 @@ public class QuickPanel extends FrameLayout {
     QuickPanel(HomeActivity a) {
         super(a);
         host = a;
-        width = Ui.dp(a, 456);
+        // 456dp on a normal TV (960dp wide); on narrower layouts keep it to ~55% of the screen
+        int sw = a.getResources().getDisplayMetrics().widthPixels;
+        width = Math.min(Ui.dp(a, 456), Math.max(Ui.dp(a, 300), sw * 55 / 100));
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(0xFF141419); // opaque: cards must not show through
         float r = Ui.dp(a, 24);
@@ -1441,6 +1443,8 @@ public class QuickPanel extends FrameLayout {
     private SliderView slider(int icon, int title, final int min, final int max, int shown, final Level lvl) {
         final Context c = getContext();
         final SliderView sl = new SliderView(c, min, max, lvl.get(), shown);
+        // the bar gives way on narrow panels so the label never wraps
+        sl.setLayoutParams(new LinearLayout.LayoutParams(Math.min(Ui.dp(c, 200), width * 40 / 100), Ui.dp(c, 26)));
         row(icon, c.getString(title), null, sl).setOnKeyListener(new OnKeyListener() {
             @Override public boolean onKey(View v, int code, KeyEvent e) {
                 if (e.getAction() != KeyEvent.ACTION_DOWN) return false;
