@@ -636,7 +636,11 @@ public class QuickPanel extends FrameLayout {
         action(IconView.BAR, c.getString(R.string.top_bar), null, new Runnable() {
             @Override public void run() { topBarPage(); }
         });
-        action(IconView.IMAGE, c.getString(R.string.background), bgName(c, Prefs.bgMode(c)), new Runnable() {
+        int bm = Prefs.bgMode(c);
+        String bgSub = bm == Backdrop.BLACK ? c.getString(R.string.bg_color) + " (" + c.getString(R.string.bg_black) + ")"
+                : bm == Backdrop.COLOR ? c.getString(R.string.bg_color) + String.format(" (#%06X)", Prefs.bgColor(c) & 0xFFFFFF)
+                : bgName(c, bm);
+        action(IconView.IMAGE, c.getString(R.string.background), bgSub, new Runnable() {
             @Override public void run() { backgroundPage(); }
         });
         View ar = action(-1, c.getString(R.string.accent), accentName(c, Prefs.accent(c)), new Runnable() {
@@ -840,28 +844,15 @@ public class QuickPanel extends FrameLayout {
             section(c.getString(R.string.bg_choose));
         }
         View sel = null;
-        View blackRow = action(-1, c.getString(R.string.bg_black), null, new Runnable() {
-            @Override public void run() {
-                Prefs.setBgMode(c, Backdrop.BLACK);
-                host.onBackdropChanged();
-                backgroundPage();
-                focusTitle(c.getString(R.string.bg_black));
-            }
+        // first option: a plain colour, which can also be "no background"
+        final boolean plain = mode == Backdrop.BLACK || mode == Backdrop.COLOR;
+        String colSub = mode == Backdrop.COLOR ? String.format("#%06X", Prefs.bgColor(c) & 0xFFFFFF) : c.getString(R.string.bg_black);
+        View colorRow = action(-1, c.getString(R.string.bg_color), colSub, new Runnable() {
+            @Override public void run() { bgColorPage(); }
         });
-        leadSwatch(blackRow, 0xFF000000);
-        if (mode == Backdrop.BLACK) { attach(checkMark(c)); sel = blackRow; }
+        leadSwatch(colorRow, mode == Backdrop.COLOR ? Prefs.bgColor(c) : 0xFF000000);
+        if (plain) { attach(checkMark(c)); sel = colorRow; }
         sel = bgOption(IconView.GLOW, Backdrop.APP, c.getString(R.string.bg_app), c.getString(R.string.bg_app_sub), mode, sel, null);
-        View colorRow = bgOption(-1, Backdrop.COLOR, c.getString(R.string.bg_color), c.getString(R.string.bg_color_sub), mode, sel, new Runnable() {
-            @Override public void run() {
-                Prefs.setBgMode(c, Backdrop.COLOR);
-                host.onBackdropChanged();
-                colorPage(c.getString(R.string.bg_color), Prefs.bgColor(c), new ColorSink() {
-                    @Override public void set(int col) { Prefs.setBgColor(c, col); host.backdrop.preview(col); }
-                }, new Runnable() { @Override public void run() { backgroundPage(); focusTitle(c.getString(R.string.bg_color)); } }, 0.1f);
-            }
-        });
-        if (colorRow != sel) { leadSwatch(colorRow, Prefs.bgColor(c)); }
-        sel = mode == Backdrop.COLOR ? colorRow : sel;
         sel = bgOption(IconView.LANDSCAPE, Backdrop.DAILY, c.getString(R.string.bg_daily), wallSub(c, Backdrop.DAILY, R.string.bg_daily_sub), mode, sel, null);
         if (mode == Backdrop.DAILY) picker(sel, Backdrop.DAILY);
         sel = bgOption(IconView.PAINTING, Backdrop.ART, c.getString(R.string.bg_art), wallSub(c, Backdrop.ART, R.string.bg_art_sub), mode, sel, null);
@@ -936,15 +927,56 @@ public class QuickPanel extends FrameLayout {
             }
         });
         if (value == mode) { attach(checkMark(c)); return row; }
-        return value == Backdrop.COLOR ? row : sel;
+        return sel;
     }
+
+    /** Custom colour page: "No background" on top, then the colour sliders; touching a slider turns the colour on. */
+    private void bgColorPage() {
+        final Context c = getContext();
+        final String t = c.getString(R.string.bg_color);
+        final boolean[] ready = {false};
+        colorPage(t, Prefs.bgColor(c), new ColorSink() {
+            @Override public void set(int col) {
+                Prefs.setBgColor(c, col);
+                if (!ready[0]) { ready[0] = true; return; }   // first call is just the initial draw
+                if (Prefs.bgMode(c) != Backdrop.COLOR) {
+                    Prefs.setBgMode(c, Backdrop.COLOR);
+                    host.onBackdropChanged();
+                    if (noneCheck != null) noneCheck.setVisibility(INVISIBLE);
+                }
+                host.backdrop.preview(col);
+            }
+        }, new Runnable() { @Override public void run() { backgroundPage(); focusTitle(t); } }, 0.1f, new Runnable() {
+            @Override public void run() {
+                Prefs.setBgMode(c, Backdrop.BLACK);
+                host.onBackdropChanged();
+                if (noneCheck != null) noneCheck.setVisibility(VISIBLE);
+            }
+        }, Prefs.bgMode(c) != Backdrop.COLOR);
+    }
+
+    private View noneCheck;
 
     interface ColorSink { void set(int color); }
 
     /** Hue, intensity and brightness sliders with a live preview. {@code minV} keeps accents readable. */
     private void colorPage(String title, int initial, final ColorSink sink, Runnable parentPage, final float minV) {
+        colorPage(title, initial, sink, parentPage, minV, null, false);
+    }
+
+    private void colorPage(String title, int initial, final ColorSink sink, Runnable parentPage, final float minV, Runnable none, boolean noneOn) {
         final Context c = getContext();
         openPage(title, parentPage);
+        noneCheck = null;
+        View noneRow = null;
+        if (none != null) {
+            noneRow = action(-1, c.getString(R.string.bg_black), null, none);
+            leadSwatch(noneRow, 0xFF000000);
+            attach(checkMark(c));
+            LinearLayout nr = (LinearLayout) noneRow;
+            noneCheck = nr.getChildAt(nr.getChildCount() - 1);
+            noneCheck.setVisibility(noneOn ? VISIBLE : INVISIBLE);
+        }
         float[] hsv = new float[3];
         Color.colorToHSV(initial, hsv);
         final int[] hsv3 = {Math.round(hsv[0] / 5f) % 72, Math.round(hsv[1] * 20),
@@ -986,8 +1018,9 @@ public class QuickPanel extends FrameLayout {
                     return true;
                 }
             });
-            if (k == 0) row.requestFocus();
+            if (k == 0 && noneRow == null) row.requestFocus();
         }
+        if (noneRow != null) noneRow.requestFocus();
         update.run();
         firstRow = null;
     }

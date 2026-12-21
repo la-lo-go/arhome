@@ -147,7 +147,6 @@
     <string name="bg_app">App colour</string>
     <string name="bg_app_sub">Changes with the selected app</string>
     <string name="bg_color">Custom colour</string>
-    <string name="bg_color_sub">Pick any colour</string>
     <string name="bg_daily">Landscape of the day</string>
     <string name="bg_daily_sub">Bing · new every day</string>
     <string name="bg_art">Painting of the day</string>

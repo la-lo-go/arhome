@@ -146,7 +146,6 @@
     <string name="bg_app">Color de la app</string>
     <string name="bg_app_sub">Cambia con la app seleccionada</string>
     <string name="bg_color">Color personalizado</string>
-    <string name="bg_color_sub">Elige cualquier color</string>
     <string name="bg_daily">Paisaje del día</string>
     <string name="bg_daily_sub">Bing · cambia cada día</string>
     <string name="bg_art">Cuadro del día</string>
