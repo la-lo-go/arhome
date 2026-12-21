@@ -52,7 +52,7 @@ public class StatusView extends View {
 
     static final int CHARGING_GREEN = 0xFF4ADE80;
 
-    // layout (dp): pad, [battery 40 + tip 4 (+ bolt 14 when charging)], [wifi 26], [audio 18], gear 20, pad; 16 between items
+    // layout (dp): pad, [battery 40 + tip 4], [wifi 26], [audio 18], gear 20, pad; 16 between items
     private static final float PAD = 16, BATT = 44, BOLT = 14, GAP = 16, WIFI = 26, AUDIO = 18, GEAR = 20;
     private final Paint np = new Paint(Paint.ANTI_ALIAS_FLAG);
     private float lastTextW = -1;
@@ -72,7 +72,7 @@ public class StatusView extends View {
     private float contentWidth() {
         float w = 0;
         int n = 0;
-        if (battOn()) { w += (BATT + (charging ? BOLT : 0)) * d; n++; }
+        if (battOn()) { w += BATT * d; n++; }
         if (showNet) { w += WIFI * d; n++; }
         if (audioOn()) { w += AUDIO * d; n++; }
         w += GEAR * d;
@@ -105,7 +105,7 @@ public class StatusView extends View {
         Paint.FontMetrics fm = tp.getFontMetrics();
         if (battOn()) {
             drawBattery(c, x, cy, fg);
-            x += (BATT + (charging ? BOLT : 0) + GAP) * d;
+            x += (BATT + GAP) * d;
         }
         if (showNet) {
             drawWifi(c, x, cy, fg);
@@ -238,26 +238,30 @@ public class StatusView extends View {
         p.setColor(charging ? (CHARGING_GREEN & 0x00FFFFFF) | 0x8C000000 : (fill & 0x00FFFFFF) | 0x59000000);
         r.set(x + inset, top + inset, x + inset + Math.max(fw, lvl > 0 ? 3 * d : 0), top + bh - inset);
         c.drawRoundRect(r, 3.5f * d, 3.5f * d, p);
-        np.setTextSize(13.5f * d);
+        String num = battery < 0 ? "--" : String.valueOf(battery);
+        np.setTextSize((charging && battery >= 100 ? 12f : 13.5f) * d);
         np.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
-        np.setTextAlign(Paint.Align.CENTER);
+        np.setTextAlign(Paint.Align.LEFT);
         np.setFontFeatureSettings("tnum");
         np.setColor(!charging && battery <= 15 ? fill : Ui.TEXT);
         Paint.FontMetrics fm = np.getFontMetrics();
-        c.drawText(battery < 0 ? "--" : String.valueOf(battery), x + bw / 2, cy - (fm.ascent + fm.descent) / 2, np);
-        if (charging) {
-            float s = 15 * d, bx = x + bw + 6 * d, by = cy - s / 2;
+        float tw = np.measureText(num), bs = 11 * d, bwid = bs * 0.6f, gap = 1.5f * d;
+        float total = tw + (charging ? bwid + gap : 0), tx = x + bw / 2 - total / 2;
+        if (charging) {   // bolt inside, just before the number
+            float bx = tx, by = cy - bs / 2;
             path.reset();
-            path.moveTo(bx + 0.55f * s * 0.6f, by);
-            path.lineTo(bx, by + 0.58f * s);
-            path.lineTo(bx + 0.42f * s * 0.6f, by + 0.58f * s);
-            path.lineTo(bx + 0.3f * s * 0.6f, by + s);
-            path.lineTo(bx + 0.9f * s * 0.6f, by + 0.38f * s);
-            path.lineTo(bx + 0.48f * s * 0.6f, by + 0.38f * s);
+            path.moveTo(bx + 0.55f * bwid, by);
+            path.lineTo(bx, by + 0.58f * bs);
+            path.lineTo(bx + 0.42f * bwid, by + 0.58f * bs);
+            path.lineTo(bx + 0.3f * bwid, by + bs);
+            path.lineTo(bx + 0.9f * bwid, by + 0.38f * bs);
+            path.lineTo(bx + 0.48f * bwid, by + 0.38f * bs);
             path.close();
             p.setStyle(Paint.Style.FILL);
-            p.setColor(CHARGING_GREEN);
+            p.setColor(Ui.TEXT);
             c.drawPath(path, p);
+            tx += bwid + gap;
         }
+        c.drawText(num, tx, cy - (fm.ascent + fm.descent) / 2, np);
     }
 }
