@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.arhome.launcher" android:versionCode="20" android:versionName="3.7">
+    package="com.arhome.launcher" android:versionCode="21" android:versionName="3.8">
     <!-- programme artwork published by apps (posters are often on the web or the media server) -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- read the Watch next row and channels that apps publish for the TV home screen -->

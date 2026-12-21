@@ -10,7 +10,7 @@ A small, ad-free launcher for Google TV, optimized for AR glasses. Works on any 
 - Clock with the weather, plus Wi-Fi and battery. Pick what shows and where.
 - Quick settings made for glasses: brightness, Wi-Fi, audio output, sleep timer and more.
 - Now playing controls and a low battery warning.
-- Backgrounds: none, app colour, a custom colour, Bing's photo of the day or a painting of the day.
+- Backgrounds: a custom colour, app colour, Bing's photo of the day or a painting of the day, also as a screensaver.
 
 ![Quick settings](docs/panel.png)
 ![Customize](docs/customize.png)
